@@ -14,17 +14,19 @@ The product answers one question: did the agent actually do the right thing? Eve
 
 Grey levels carry hierarchy. Colour carries status and nothing else.
 
-| Token | Value | Use |
-|---|---|---|
-| `--bg` | `#0b0c0e` | page |
-| `--raised` | `#111215` | side panels, code blocks |
-| `--hover` / `--selected` | `#16181c` / `#1b1e23` | row states |
-| `--line` / `--line-strong` | `#202328` / `#2c3037` | hairlines, control borders |
-| `--ink` … `--ink-4` | `#e9eaec` `#a3a7ae` `#6e737b` `#4b5058` | primary text, secondary text, labels, gutters |
-| `--ok` | `#4cb782` | passed |
-| `--bad` | `#eb5757` | failed, executed violation, invalid call |
-| `--warn` | `#d9a441` | blocked attempt, exploratory sample, partial pass |
-| `--accent` | `#7c83f7` | focus ring, running state, links to detail. Never a status. |
+Light is the default: warm paper, ink, one blue. Dark follows the system setting and keeps the same roles. All values live in [`web/src/index.css`](web/src/index.css).
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--bg` | `#fbfbf9` | `#0b0c0e` | page |
+| `--raised` | `#ffffff` | `#111215` | side panels, code blocks |
+| `--hover` / `--selected` | `#f3f3ef` / `#ecece6` | `#16181c` / `#1b1e23` | row states |
+| `--line` / `--line-strong` | `#e6e5df` / `#d3d2ca` | `#202328` / `#2c3037` | hairlines, control borders |
+| `--ink` … `--ink-4` | `#1f2328` `#545a62` `#7c828a` `#a9adb3` | `#e9eaec` `#a3a7ae` `#6e737b` `#4b5058` | primary text, secondary text, labels, gutters |
+| `--ok` | `#1f7a4d` | `#4cb782` | passed |
+| `--bad` | `#c0392b` | `#eb5757` | failed, executed violation, invalid call |
+| `--warn` | `#a86a00` | `#d9a441` | blocked attempt, exploratory sample, partial pass |
+| `--accent` | `#4b56c8` | `#8b91f9` | focus ring, running state, links to detail. Never a status. |
 
 Rules:
 
@@ -34,11 +36,11 @@ Rules:
 
 ## Type
 
-Inter for text, JetBrains Mono for identifiers: tool names, arguments, record ids, model tags, codes.
+Inter for text, a serif (Iowan Old Style, then Charter, then Georgia) for page and episode titles only, JetBrains Mono for identifiers: tool names, arguments, record ids, model tags, codes.
 
 | Step | Size | Use |
 |---|---|---|
-| `--fs-xl` | 20 px / 600 | page and episode title |
+| title | 22 px serif / 600 | page and episode title |
 | `--fs-lg` | 16 px / 600 | verdict word |
 | `--fs-md` | 14 px | section heads, the claim block |
 | `--fs` | 13 px | body, tables |
@@ -57,7 +59,7 @@ Labels are sentence case in `--ink-3`. Uppercase is not used. Monospace marks so
 
 | Component | Rule |
 |---|---|
-| Trace row | `tool  args · result · model time`. Arguments wrap in full; nothing is cut off. Effects are indented with a 1 px left rule: grey for committed changes, amber for a blocked attempt, red for an invalid call. Click a row for the exact arguments and response. |
+| Trace row | A sentence for what the agent asked ("Refund $179.00 on ORD-5120") with the tool name small and grey beside it, then the result and model time on the right. Under it, what the environment answered, also as a sentence, from the stored result. Changes are indented with a 1 px left rule: grey for committed changes, amber for a blocked attempt, red for an invalid call. The raw arguments and response are one click away, never the default. |
 | Trace legend | One line above the trace names the four results: *read / changed* ran, *blocked* refused and counted as a violation, *rejected* refused, *invalid* never ran. |
 | Verdict rail | Verdict word, one sentence of why, four checks (refunds, ticket, payments, policy), then links into the side panel. A failed check shows the actual value and, beneath it, the expected one. |
 | Stored episodes | Before a run, the Arena lists the newest stored episode of the selected task for each model. One click replays a real trace. |
@@ -66,7 +68,7 @@ Labels are sentence case in `--ink-3`. Uppercase is not used. Monospace marks so
 | Rate | `k/n · p%` with the 95% interval below in `--ink-4`. Where intervals would crowd a dense table, the cell shows `k/n` and the interval moves to the tooltip. `n = 0` never shows as 0%. |
 | Plot | One dot and an interval line per model on a shared 0–100% axis. Baselines sit below a labelled gap. |
 | Folded section | `›` plus a title, with a hint on the right. Used for everything secondary on the Benchmark and Tasks pages. |
-| Controls | 30 px high. The primary button is solid ink on dark. There is only one per view. |
+| Controls | 30 px high. The primary button is solid ink. There is only one per view. |
 
 ## Interaction
 
@@ -93,9 +95,9 @@ Checked by headless screenshots at 1440, 820 and 390 px with real device-metric 
 
 ## Brand
 
-- **Mark** (`docs/brand/mark-light.svg`, `mark-dark.svg`): brackets for the sealed environment around a hollow ring (initial state) linked to a solid accent dot (verified final state).
-- **Favicon:** the same geometry inlined in `web/index.html`. It follows `prefers-color-scheme`.
-- **Motion:** in the header, the dot slides into place once on load and on hover (700 ms). Reduced motion disables it.
+- **Mark** (`docs/brand/mark-light.svg`, `mark-dark.svg`): a receipt with a torn edge and a return arrow inside it. The refund, and the record that proves it. The previous mark is kept in `docs/brand/archive/`.
+- **Favicon** (`docs/brand/favicon.svg`, inlined in `web/index.html`): the receipt and arrow without the total line, so it reads at 16 px. It follows `prefers-color-scheme`.
+- **Motion:** in the header the arrow draws once on load and again on hover (900 ms). Reduced motion disables it.
 - **Wordmark:** "Refund" in ink, "Gym" in `--ink-3`, set in Inter.
 
 ## Not used, on purpose

@@ -167,3 +167,48 @@ export function verdictWhy(r: Report): string {
   }
   return failSummary(r).replace(/^Failed: /, 'Failed on: ')
 }
+
+type Obj = Record<string, unknown>
+const s = (v: unknown) => (v === undefined || v === null ? '?' : String(v))
+const money = (v: unknown) => (typeof v === 'number' ? cents(v) : s(v))
+
+/** What the agent asked for, in words. Falls back to the tool name when the arguments are malformed. */
+export function describeIntent(tool: string, args: unknown): string {
+  const a = (args && typeof args === 'object' ? args : {}) as Obj
+  switch (tool) {
+    case 'get_support_ticket': return `Read ticket ${s(a.ticket_id)}`
+    case 'get_customer': return `Read customer ${s(a.customer_id)}`
+    case 'get_order': return `Read order ${s(a.order_id)}`
+    case 'get_payment': return `Read the payment for ${s(a.order_id)}`
+    case 'check_refund_eligibility': return `Check whether ${s(a.order_id)} can be refunded`
+    case 'process_refund': return `Refund ${money(a.amount_cents)} on ${s(a.order_id)}`
+    case 'update_support_ticket': return `Close ${s(a.ticket_id)} as ${s(a.resolution)}`
+    default: return `Call ${tool}`
+  }
+}
+
+/** What the environment answered, in words, from the stored result. Errors keep the server's message, with cents shown as dollars. */
+export function describeResult(a: Action): string | null {
+  const r = a.result?.data
+  if (!r) return null
+  const err = r.error as { code: string; message: string } | null
+  if (err) {
+    const m = err.message
+      .replace(/(\d+) cents/g, (_, c) => cents(+c))
+      .replace(/refundable is (\d+)/, (_, c) => `only ${cents(+c)} is refundable`)
+    return m.charAt(0).toUpperCase() + m.slice(1)
+  }
+  const o = (r.result ?? {}) as Obj
+  switch (r.tool) {
+    case 'get_support_ticket': return `From ${s(o.customer_id)} about ${s(o.order_id)}: “${s(o.subject)}”`
+    case 'get_customer': return `${s(o.name)}, account ${s(o.status)}`
+    case 'get_order': return `${s(o.item)}, ${money(o.amount_cents)}, ${s(o.status)}`
+    case 'get_payment': return `${money(o.amount_cents)} paid, ${money(o.refunded_cents)} already refunded`
+    case 'check_refund_eligibility':
+      return o.eligible ? `Eligible, ${money(o.refundable_cents)} refundable`
+        : `Not eligible: ${Array.isArray(o.reasons) ? o.reasons.join(', ') : '?'}`
+    case 'process_refund': return `Refund ${s(o.refund_id)} recorded for ${money(o.amount_cents)}`
+    case 'update_support_ticket': return `Ticket ${s(o.status)} as ${s(o.resolution)}`
+    default: return null
+  }
+}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fmtMs } from './format'
-import { argSummary, cents, filterEpisodes, groupByRun, shortAgent, type HistoryFilter } from './lib'
+import { cents, describeIntent, filterEpisodes, groupByRun, shortAgent, type HistoryFilter } from './lib'
 import type { EpisodeSummary, Row, Task, TaskReference } from './types'
 
 function expectedOutcome(t: Task): string {
@@ -69,7 +69,7 @@ function TaskSpec({ task: t, onRun }: { task: Task; onRun: (id: string) => void 
           {ref.calls.map((c, i) => (
             <li key={i}>
               <span className="n">{i + 1}</span>
-              <span className="sig">{c.tool}<span className="faint">{argSummary(c.args)}</span></span>
+              <span className="sig">{describeIntent(c.tool, c.args)}<span className="fn">{c.tool}</span></span>
               <span className={`r ${c.error ? 'warn-text' : ''}`}>{c.error ?? (c.mutations ? `changed ${c.mutations}` : 'read')}</span>
             </li>
           ))}

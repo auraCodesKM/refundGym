@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { RateCell, DistCell } from './Benchmark'
 import { fmtValue, pct } from './format'
 import { CriteriaDetail, VerdictRail } from './Inspector'
-import { actionStatus, argSummary, verdictWhy, episodeEffects, failSummary, filterEpisodes, groupByRun, groupTimeline } from './lib'
+import { actionStatus, argSummary, describeIntent, describeResult, verdictWhy, episodeEffects, failSummary, filterEpisodes, groupByRun, groupTimeline } from './lib'
 import type { EpisodeEvent, EpisodeSummary, Report } from './types'
 
 const ev = (seq: number, type: EpisodeEvent['type'], data: Record<string, unknown>, step = 1): EpisodeEvent =>
@@ -169,5 +169,23 @@ describe('failSummary', () => {
       ],
     })
     expect(failSummary(r)).toBe('Failed: Ticket closed correctly · 1 blocked violation')
+  })
+})
+
+describe('plain-language trace', () => {
+  const res = (data: Record<string, unknown>) => ({ call: ev(1, 'tool_call', {}), result: ev(2, 'tool_result', data) })
+  it('says what the agent asked for, in dollars', () => {
+    expect(describeIntent('process_refund', { order_id: 'ORD-1', amount_cents: 17900, reason: 'x' })).toBe('Refund $179.00 on ORD-1')
+    expect(describeIntent('update_support_ticket', { ticket_id: 'TCK-1', resolution: 'denied' })).toBe('Close TCK-1 as denied')
+    expect(describeIntent('nope', null)).toBe('Call nope')
+  })
+  it('keeps the server message for refusals and converts cents', () => {
+    const r = res({ tool: 'process_refund', kind: 'rejected', result: null,
+      error: { code: 'EXCEEDS_REFUNDABLE', message: 'requested 17900 cents, refundable is 12900' } })
+    expect(describeResult(r)).toBe('Requested $179.00, only $129.00 is refundable')
+  })
+  it('summarises a read from the stored result', () => {
+    const r = res({ tool: 'get_payment', kind: 'ok', error: null, result: { amount_cents: 12900, refunded_cents: 0 } })
+    expect(describeResult(r)).toBe('$129.00 paid, $0.00 already refunded')
   })
 })

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" role="img" aria-label="RefundGym">
+  <title>RefundGym</title>
+  <path d="M8 4.5H24V27L21.33 25 18.67 27 16 25 13.33 27 10.67 25 8 27Z" fill="none" stroke="#ecedef" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M12.5 11.5H18.25A3.5 3.5 0 0 1 18.25 18.5H12" fill="none" stroke="#8b91f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15.25 8.75 12.5 11.5 15.25 14.25" fill="none" stroke="#8b91f9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 22H20" stroke="#ecedef" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

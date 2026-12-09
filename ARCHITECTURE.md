@@ -174,9 +174,11 @@ The UI replays `mutations` over the task fixture to show the database at any ste
 The browser formats what the API returns. It does not compute metrics.
 
 - `web/src/lib.ts` folds the flat trace into turns (`groupTimeline`) and classifies each call (`actionStatus`). A rejected call shows as a blocked violation only when the stored report contains the matching `ATTEMPTED_<code>`.
+- `describeIntent` and `describeResult` turn each call and its stored result into the sentences the trace shows ("Refund $179.00 on ORD-5120", "Requested $179.00, only $129.00 is refundable"). Refusals keep the environment's own message, with cents shown as dollars.
 - `episodeEffects` reads the Arena's "what the database shows" block from the committed `mutations` in the trace and the blocked calls. It never parses the agent's message.
 - The verdict rail shows each failed check's expected value from the stored criterion (`expected`, `actual`), not from anything the browser works out.
 - Before a run, the Arena lists the newest stored episode per model for the selected task (`/api/episodes?task_id=`). History groups `/api/episodes` rows by run with `groupByRun`, which only counts the rows and passes it receives.
 - `Benchmark.tsx` renders `/api/runs/{id}/report` as received. The browser computes only display details: axis scales, the "code changed since this run" note and the Arena's count of differing records (see [docs/AUDIT.md](docs/AUDIT.md)).
-- `npm test` (vitest, 15 tests in [`web/src/ui.test.tsx`](web/src/ui.test.tsx)) covers the trace helpers, `episodeEffects`, History filtering and grouping, the verdict rail, the criteria panel and the metric cells.
-- [`scripts/screenshot.mjs`](scripts/screenshot.mjs) captures any view at a true viewport width and reports elements wider than the viewport. It can also hold a request open to show a loading state.
+- The drill-down drawer reads each rate's `unit` and says whether its highlighted episodes are the counted episodes, or the episodes containing counted calls or tasks.
+- `npm test` (vitest, 18 tests in [`web/src/ui.test.tsx`](web/src/ui.test.tsx)) covers the trace helpers and sentences, `episodeEffects`, History filtering and grouping, the verdict rail, the criteria panel and the metric cells.
+- [`scripts/screenshot.mjs`](scripts/screenshot.mjs) captures any view at a true viewport width and reports elements wider than the viewport. It can also hold a request open to show a loading state, and forces the light or dark theme (`THEME=dark`).

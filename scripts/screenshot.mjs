@@ -1,6 +1,7 @@
 // Screenshot a page at a true viewport width through the Chrome DevTools protocol, and report elements wider than it.
 // node scripts/screenshot.mjs <url> <out.png> <width> [height]
-// Optional env: WAIT=ms before capture, EVAL=js to run first, BLOCK=url-pattern to hold open (shows loading states).
+// Optional env: WAIT=ms before capture, EVAL=js to run first, BLOCK=url-pattern to hold open (shows loading states),
+// THEME=light|dark (default light).
 // Plain headless Chrome clamps windows to 500 px; device-metric emulation does not.
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
@@ -18,6 +19,7 @@ let id = 0; const pending = new Map()
 ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id) } })
 const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })) })
 await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: 1, mobile: +w < 600 })
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: process.env.THEME || 'light' }] })
 await send('Page.enable')
 if (process.env.BLOCK) await send('Fetch.enable', { patterns: [{ urlPattern: process.env.BLOCK }] }) // matching requests stay paused: a loading state
 if (process.env.LATENCY) { await send('Network.enable'); await send('Network.emulateNetworkConditions', { offline: false, latency: +process.env.LATENCY, downloadThroughput: -1, uploadThroughput: -1 }) }

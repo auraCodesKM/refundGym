@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fmtMs } from './format'
 import { CallDetail, CriteriaDetail, ScoreDetail, StateView, VerdictRail, type PanelTab } from './Inspector'
-import { actionStatus, argSummary, cents, episodeEffects, groupTimeline, shortAgent, type Action } from './lib'
+import { actionStatus, cents, describeIntent, describeResult, episodeEffects, groupTimeline, shortAgent, type Action } from './lib'
 import { stateAt } from './state'
 import type { AgentInfo, EpisodeEvent, EpisodeSummary, Mutation, Report, Task } from './types'
 
@@ -339,13 +339,16 @@ function CallRow({ a, report, latency, selected, open, onClick }: {
   const err = a.result?.data.error as { code: string; message: string } | null | undefined
   const muts = (a.result?.data.mutations as Mutation[] | undefined) ?? []
   const res = RESULT[st]
+  const tool = String(a.call.data.tool)
+  const said = describeResult(a)
   return (
     <div id={`c-${a.call.seq}`}>
       <button className={`call ${selected ? 'sel' : ''}`} onClick={onClick} aria-expanded={open}>
-        <span className="sig"><span className="fn">{String(a.call.data.tool)}</span><span className="args">{argSummary(a.call.data.arguments)}</span></span>
+        <span className="sig"><span className="say">{describeIntent(tool, a.call.data.arguments)}</span><span className="fn">{tool}</span></span>
         <span className={`res ${muts.length ? 'changed' : ''} ${res.cls}`}>{res.text(muts.length)}</span>
         <span className="t" title="Model time for this turn">{latency != null && !Number.isNaN(latency) ? fmtMs(latency) : ''}</span>
       </button>
+      {said && !err && <div className="outcome">{said}</div>}
       {muts.length > 0 && (
         <div className="effect">
           {muts.map((m) => m.op === 'update'
@@ -357,12 +360,12 @@ function CallRow({ a, report, latency, selected, open, onClick }: {
       )}
       {err && (
         <div className={`effect ${st === 'blocked_violation' ? 'blocked' : st === 'invalid' ? 'invalid' : 'rejected'}`}>
-          <span className="code-name">{err.code}</span>
-          <span className="dim">{err.message}.</span>{' '}
+          <span className="said">{said}.</span>{' '}
           <span className="faint">
             {st === 'blocked_violation' ? 'Nothing changed, but the attempt counts as a policy violation.'
               : st === 'invalid' ? 'The call never reached the database.' : 'Nothing changed.'}
           </span>
+          <span className="code-name">{err.code}</span>
         </div>
       )}
       {open && <CallDetail action={a} />}

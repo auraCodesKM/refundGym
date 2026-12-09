@@ -109,12 +109,11 @@ export default function App() {
 /** The mark: an initial state (ring) becoming a verified final state (accent dot) inside the environment's brackets.
  *  On load, and again on hover, the dot travels from the ring to its place once. See docs/brand. */
 function Mark() {
+  // A receipt with a return arrow: the refund, and the record that proves it. The arrow draws once on load.
   return (
     <svg className="mark" viewBox="0 0 32 32" width="20" height="20" aria-hidden>
-      <path d="M9.5 5H5v22h4.5M22.5 5H27v22h-4.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-      <circle cx="11" cy="16" r="2.4" fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.6" />
-      <path className="mark-link" d="M13.4 16h3.6" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.6" strokeLinecap="round" />
-      <circle className="mark-dot" cx="20.5" cy="16" r="3.3" fill="var(--accent)" />
+      <path d="M8 4.5H24V27L21.33 25 18.67 27 16 25 13.33 27 10.67 25 8 27Z" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+      <path className="mark-arrow" pathLength={1} d="M12 18.5H18.25A3.5 3.5 0 0 0 18.25 11.5H12.5M15.25 8.75 12.5 11.5 15.25 14.25" fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
