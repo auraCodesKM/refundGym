@@ -1,6 +1,6 @@
 # Design
 
-How the RefundGym interface should look and behave. The research behind it, including the reference products studied and the three layouts considered, is in [docs/design/RESEARCH.md](docs/design/RESEARCH.md).
+How the RefundGym interface should look and behave, so that a change to the UI keeps its hierarchy and its honesty about the data. The research behind it, including the reference products studied and the three layouts considered, is in [docs/design/RESEARCH.md](docs/design/RESEARCH.md). The code is in [`web/src/`](web/src); every value comes from the API, and [ARCHITECTURE.md](ARCHITECTURE.md#frontend) lists the few display details the browser computes.
 
 ## The idea
 
@@ -57,8 +57,11 @@ Labels are sentence case in `--ink-3`. Uppercase is not used. Monospace marks so
 
 | Component | Rule |
 |---|---|
-| Trace row | `tool  args · result · model time`. Effects are indented with a 1 px left rule: grey for committed changes, amber for a blocked attempt, red for an invalid call. Click a row for the exact arguments and response. |
-| Verdict rail | Verdict word, one sentence of why, four checks (refunds, ticket, payments, policy), then links into the side panel. |
+| Trace row | `tool  args · result · model time`. Arguments wrap in full; nothing is cut off. Effects are indented with a 1 px left rule: grey for committed changes, amber for a blocked attempt, red for an invalid call. Click a row for the exact arguments and response. |
+| Trace legend | One line above the trace names the four results: *read / changed* ran, *blocked* refused and counted as a violation, *rejected* refused, *invalid* never ran. |
+| Verdict rail | Verdict word, one sentence of why, four checks (refunds, ticket, payments, policy), then links into the side panel. A failed check shows the actual value and, beneath it, the expected one. |
+| Stored episodes | Before a run, the Arena lists the newest stored episode of the selected task for each model. One click replays a real trace. |
+| History group | Episodes are grouped by run, newest run first, with `k of n passed` in the group header. Each group shows 25 rows until expanded. Models are shown by default; baselines are one toggle away. |
 | Side panel | 560 px from the right over a dim scrim. Tabs: Database, Criteria, Score. Closes with Esc. |
 | Rate | `k/n · p%` with the 95% interval below in `--ink-4`. Where intervals would crowd a dense table, the cell shows `k/n` and the interval moves to the tooltip. `n = 0` never shows as 0%. |
 | Plot | One dot and an interval line per model on a shared 0–100% axis. Baselines sit below a labelled gap. |
@@ -69,16 +72,24 @@ Labels are sentence case in `--ink-3`. Uppercase is not used. Monospace marks so
 
 - **Every number opens its episodes.** Pass rates, matrix cells, violation counts, latency dots and outcome segments all open the list of episodes behind them. An episode opens in the Arena.
 - **Keyboard:** in the Arena, `j`/`k` moves between calls, `Enter` opens one, `Esc` closes the panel. Focus rings use `--accent`.
-- **Deep links:** `#episode=<id>`, `#view=benchmark&run=<id>`, `#view=tasks&task=<id>` and `&tab=state|criteria|score`.
+- **Deep links:** `#episode=<id>`, `#view=benchmark&run=<id>`, `#view=tasks&task=<id>` and `&tab=state|criteria|score`. While a linked episode loads, the Arena says so instead of showing the default task.
 - **Motion:** 120 ms colour and background transitions only. The running dot pulses. `prefers-reduced-motion` turns both off.
+
+## States
+
+Every view has the same three non-happy states, all plain text in `--ink-3`:
+
+- **Loading:** "Loading run…", "Loading episode `<id>`…".
+- **Empty:** says what is missing and offers the way out, such as "No episodes match these filters. Clear filters". A rate with `n = 0` shows `n = 0`, not 0%.
+- **Error:** names the failure in words first ("Can't reach the RefundGym API"), the fix second, and the raw error last in monospace.
 
 ## Responsive
 
 - **Above 1000 px:** the Arena is a reading column plus a 272 px sticky rail. Tasks is a list plus a spec.
 - **640–1000 px:** one column. The order is title, verdict, then trace. The task list sits above the spec.
-- **Below 640 px:** controls stack, and the claim and database blocks stack. Plots put the model name above its track and keep 0/50/100% on the axis. Wide tables scroll inside their own container, never the page.
+- **Below 640 px:** controls stack, and the claim and database blocks stack. Plots put the model name above its track and keep 0/50/100% on the axis. History keeps outcome, task and model. Other wide tables scroll inside their own container, never the page.
 
-Checked by headless screenshots at 1440, 1024 and 390 px with real device-metric emulation (`shot.mjs` in the session scratchpad sets the viewport through the DevTools protocol). Plain headless Chrome clamps windows to 500 px, so its "phone" shots are not phone-sized.
+Checked by headless screenshots at 1440, 820 and 390 px with real device-metric emulation ([`scripts/screenshot.mjs`](scripts/screenshot.mjs) sets the viewport through the DevTools protocol). Plain headless Chrome clamps windows to 500 px, so its "phone" shots are not phone-sized.
 
 ## Brand
 

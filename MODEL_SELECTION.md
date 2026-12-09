@@ -1,5 +1,7 @@
 # Model selection
 
+Which local models were tested, why those, and what happened. Every number here comes from a stored run and was reconciled with `scripts/check_run.py`. The rules behind the numbers are in [EVALUATION.md](EVALUATION.md); the tasks are in [TASKS.md](TASKS.md).
+
 ## Hardware (measured)
 
 - Apple M3, arm64, 8 cores, 16 GB unified memory.

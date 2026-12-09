@@ -18,8 +18,10 @@ Playbook steps that need no extra agents still apply: name the data shape first,
 - `web/src/`: `Arena.tsx` (run bar, claim vs database, trace), `Inspector.tsx` (verdict rail, side-panel views), `Benchmark.tsx`, `Pages.tsx` (Tasks, History), `lib.ts` (trace grouping, action status, episode effects), `format.ts`, `index.css` (all design tokens)
 - `tests/`: pytest, no Ollama. `web/src/*.test.tsx`: vitest.
 - `scripts/watch_run.sh [run-id] [seconds]`: read-only live progress and ETA of a benchmark run.
+- `node scripts/screenshot.mjs <url> <out.png> <width> [height]`: screenshot at a true viewport width, with an overflow report. Used for every UI check; plain headless Chrome clamps to 500 px.
 - `scripts/check_run.py <run-id>`: read-only reconciliation of API aggregates against raw SQL (needs `serve` running). `python3 scripts/architecture_svg.py` regenerates the README diagram.
 - Generated, never hand-edit: `METRICS.md`, `TASKS.md`, `docs/architecture.svg`.
+- `docs/RESUME_EVIDENCE.md` lists every headline number with its source. When a test count, run result or code fact changes, update it and the README together.
 
 ## Commands
 - Backend checks: `uv run pytest -q && uv run ruff check refundgym tests && uv run mypy`

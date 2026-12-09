@@ -1,71 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1166 540" width="1166" height="540" role="img" aria-label="RefundGym architecture. The runner sends messages to the agent and receives tool calls. It passes each call to Environment.call, the only writer of the per-episode database. The evaluator grades the before and after snapshots and the call log. Episodes are stored, aggregated by metrics.py and served to the web UI.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" width="1000" height="600" role="img" aria-label="How a RefundGym episode runs. 1: a task supplies a ticket id and a seeded starting database. 2: the runner sends messages to the agent, a local model or a script. 3: the agent answers with a tool call. 4: Environment.call validates it, applies the refund policy and runs it in one transaction. 5: only that function writes the per-episode database and its append-only call log. 6: the runner records every turn, call and result. 7: the evaluator grades the before and after state and the tool outcomes. 8: trace and verdict are stored together, and the benchmark aggregates them.">
 <style>
- .t{font:600 14px Inter,-apple-system,"Segoe UI",system-ui,sans-serif;fill:#f7f8f8}
- .s,.e{font:11.5px "SF Mono",ui-monospace,Menlo,Consolas,monospace;fill:#8a8f98}
- .r{font:11.5px Inter,-apple-system,"Segoe UI",system-ui,sans-serif;fill:#62666d}
- .a{fill:#828fff}
+ .t{font:600 15px "Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;fill:#1f2328}
+ .s{font:12px "SF Mono",ui-monospace,Menlo,Consolas,monospace;fill:#57606a}
+ .e{font:12px "Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;fill:#57606a}
+ .r{font:12px "Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;fill:#8c959f}
+ .n{font:700 12px "Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;fill:#fff}
+ .a{fill:#4b56c8}
 </style>
-<defs>
- <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#8a8f98"/></marker>
- <marker id="acc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#828fff"/></marker>
-</defs>
-<rect width="100%" height="100%" rx="14" fill="#08090a"/>
-<g transform="translate(0,14)">
-<rect x="320" y="36" width="526" height="90" rx="12" fill="none" stroke="#23252a" stroke-dasharray="2 4"/>
-<text x="332" y="30" class="r">model boundary: the agent returns only text and {name, arguments}</text>
-<rect x="626" y="170" width="526" height="90" rx="12" fill="none" stroke="#2f3470" stroke-dasharray="2 4"/>
-<text x="638" y="280" class="r a">state boundary: only Environment.call writes the episode database</text>
-<rect x="320" y="314" width="832" height="206" rx="12" fill="none" stroke="#23252a" stroke-dasharray="2 4"/>
-<text x="638" y="308" class="r">grading and reporting: pure functions over stored data, no LLM judge</text>
-<rect x="336" y="52" width="188" height="58" rx="8" fill="#18191a" stroke="#34343a" stroke-width="1.25"/>
-<text x="350" y="76" class="t">agents.py</text>
-<text x="350" y="95" class="s">Ollama agent · baselines</text>
-<rect x="642" y="52" width="188" height="58" rx="8" fill="#0f1011" stroke="#62666d" stroke-width="1.25" stroke-dasharray="4 3"/>
-<text x="656" y="76" class="t">Ollama</text>
-<text x="656" y="95" class="s">local /api/chat + tools</text>
-<rect x="30" y="186" width="188" height="58" rx="8" fill="#0f1011" stroke="#62666d" stroke-width="1.25" stroke-dasharray="4 3"/>
-<text x="44" y="210" class="t">Start an episode</text>
-<text x="44" y="229" class="s">CLI run · bench · Arena</text>
-<rect x="336" y="186" width="188" height="58" rx="8" fill="#18191a" stroke="#34343a" stroke-width="1.25"/>
-<text x="350" y="210" class="t">runner.py</text>
-<text x="350" y="229" class="s">bounded loop · trace</text>
-<rect x="642" y="186" width="188" height="58" rx="8" fill="#18191a" stroke="#5e6ad2" stroke-width="1.25"/>
-<text x="656" y="210" class="t">env.py</text>
-<text x="656" y="229" class="s">7 tools · policy · txn</text>
-<rect x="948" y="186" width="188" height="58" rx="14" fill="#18191a" stroke="#34343a" stroke-width="1.25"/>
-<text x="962" y="210" class="t">envs/&lt;id&gt;.sqlite</text>
-<text x="962" y="229" class="s">per-episode database</text>
-<rect x="336" y="330" width="188" height="58" rx="8" fill="#18191a" stroke="#5e6ad2" stroke-width="1.25"/>
-<text x="350" y="354" class="t">evaluator.py</text>
-<text x="350" y="373" class="s">deterministic, on state</text>
-<rect x="642" y="330" width="188" height="58" rx="14" fill="#18191a" stroke="#34343a" stroke-width="1.25"/>
-<text x="656" y="354" class="t">refundgym.sqlite</text>
-<text x="656" y="373" class="s">episodes · runs · items</text>
-<rect x="948" y="330" width="188" height="58" rx="8" fill="#18191a" stroke="#34343a" stroke-width="1.25"/>
-<text x="962" y="354" class="t">metrics.py</text>
-<text x="962" y="373" class="s">k/n · Wilson 95% CI</text>
-<rect x="948" y="446" width="188" height="58" rx="8" fill="#0f1011" stroke="#62666d" stroke-width="1.25" stroke-dasharray="4 3"/>
-<text x="962" y="470" class="t">api.py → Web UI</text>
-<text x="962" y="489" class="s">report · drill-down</text>
-<line x1="218" y1="215.0" x2="336" y2="215.0" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="277.0" y="207.0" class="e" text-anchor="middle">task, agent</text>
-<line x1="390.0" y1="186" x2="390.0" y2="110" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="382.0" y="152.0" class="e" text-anchor="end">messages</text>
-<line x1="470.0" y1="110" x2="470.0" y2="186" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="478.0" y="152.0" class="e" text-anchor="start">tool calls</text>
-<line x1="524" y1="81.0" x2="642" y2="81.0" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="583.0" y="73.0" class="e" text-anchor="middle">HTTP</text>
-<line x1="524" y1="215.0" x2="642" y2="215.0" stroke="#828fff" stroke-width="1.4" marker-end="url(#acc)"/>
-<text x="583.0" y="207.0" class="e a" text-anchor="middle">Environment.call</text>
-<line x1="830" y1="215.0" x2="948" y2="215.0" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="889.0" y="207.0" class="e" text-anchor="middle">BEGIN…COMMIT</text>
-<line x1="430.0" y1="244" x2="430.0" y2="330" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="438.0" y="291.0" class="e" text-anchor="start">snapshots + call log</text>
-<line x1="524" y1="359.0" x2="642" y2="359.0" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="583.0" y="351.0" class="e" text-anchor="middle">store.save</text>
-<line x1="830" y1="359.0" x2="948" y2="359.0" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="889.0" y="351.0" class="e" text-anchor="middle">read</text>
-<line x1="1042.0" y1="388" x2="1042.0" y2="446" stroke="#8a8f98" stroke-width="1.4" marker-end="url(#arr)"/>
-<text x="1050.0" y="421.0" class="e" text-anchor="start">JSON</text>
-</g>
+<rect width="100%" height="100%" rx="12" fill="#fbfbf9"/>
+<path d="M715.6 53.2 Q850.7 51.9 984.1 53.7 M982.9 54.0 Q981.8 101.7 983.0 149.0 M983.8 150.8 Q848.2 148.7 716.3 151.1 M716.2 149.8 Q718.3 99.8 716.9 53.5" fill="none" stroke="#8c959f" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="5 6"/><text x="720" y="45" class="r">model boundary: returns text or {name, arguments}</text>
+<path d="M365.1 233.1 Q674.1 235.5 983.2 234.2 M984.3 233.7 Q984.2 279.9 982.9 329.3 M984.4 329.8 Q674.1 330.4 365.9 329.5 M366.7 330.5 Q364.8 282.4 366.1 234.9" fill="none" stroke="#4b56c8" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="5 6"/><text x="370" y="348" class="r a">state boundary: only Environment.call writes the episode database</text>
+<path d="M16.6 433.5 Q327.3 432.2 633.8 434.6 M633.2 434.0 Q631.8 482.8 634.6 530.2 M634.9 529.6 Q325.9 530.5 16.2 529.9 M16.8 531.1 Q15.9 482.8 14.9 434.5" fill="none" stroke="#8c959f" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="5 6"/><text x="20" y="548" class="r">after the episode: pure functions over stored data, no LLM judge</text>
+<rect x="32" y="70" width="236" height="64" fill="#ffffff"/><path d="M32.4 71.2 Q151.5 69.0 267.7 70.4 M266.9 69.9 Q266.4 100.2 266.9 134.6 M267.1 133.4 Q149.5 135.8 31.0 133.9 M32.1 134.9 Q33.5 103.7 31.5 69.8 M31.7 70.9 Q152.2 68.3 267.2 69.4 M267.4 70.0 Q268.4 100.9 266.8 133.8 M267.7 134.2 Q152.2 134.9 32.0 134.3 M32.4 132.9 Q33.9 103.3 32.9 70.7" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linecap="round"/><circle cx="34" cy="72" r="11" fill="#1f2328"/><text x="34" y="76" class="n" text-anchor="middle">1</text><text x="50" y="97" class="t">Task + starting state</text><text x="50" y="117" class="s">tasks.py · fixture, ticket id</text>
+<rect x="382" y="70" width="236" height="64" fill="#ffffff"/><path d="M381.7 69.8 Q498.1 70.6 616.9 69.0 M617.3 69.2 Q617.2 99.9 616.8 133.2 M617.0 133.7 Q497.7 135.8 382.3 133.2 M381.4 133.6 Q381.3 100.2 382.8 71.2 M381.9 70.0 Q498.0 68.1 617.6 69.4 M618.8 69.2 Q615.7 104.2 618.1 133.2 M618.1 132.9 Q500.1 136.3 382.9 134.5 M381.4 133.7 Q380.4 103.3 382.1 70.7" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linecap="round"/><text x="400" y="97" class="t">Runner</text><text x="400" y="117" class="s">runner.py · at most 10 turns</text>
+<rect x="732" y="70" width="236" height="64" fill="#ffffff"/><path d="M731.6 69.3 Q851.5 72.3 968.8 70.7 M968.8 70.6 Q966.7 102.1 967.7 132.9 M966.9 133.5 Q848.8 134.9 733.1 133.9 M733.0 135.2 Q734.2 101.4 731.3 69.3 M731.3 69.3 Q850.6 71.9 968.8 70.0 M968.4 70.7 Q966.0 102.8 969.0 134.7 M968.6 133.9 Q848.5 135.4 731.6 134.7 M733.1 133.8 Q731.5 104.1 732.5 69.2" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linecap="round"/><circle cx="734" cy="72" r="11" fill="#1f2328"/><text x="734" y="76" class="n" text-anchor="middle">2</text><text x="750" y="97" class="t">Agent</text><text x="750" y="117" class="s">Ollama model, or a script</text>
+<rect x="32" y="250" width="236" height="64" fill="#ffffff"/><path d="M31.1 249.2 Q151.9 251.5 267.2 250.8 M269.2 250.4 Q267.3 282.2 267.1 312.8 M269.1 314.4 Q150.1 316.1 31.8 314.9 M32.8 313.3 Q30.8 281.0 31.4 250.2 M31.4 249.8 Q148.2 252.0 267.6 249.9 M268.2 251.0 Q267.6 284.0 268.0 314.1 M268.1 312.8 Q149.7 312.5 30.8 314.7 M31.2 313.9 Q33.1 282.3 31.6 250.0" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linecap="round"/><circle cx="34" cy="252" r="11" fill="#1f2328"/><text x="34" y="256" class="n" text-anchor="middle">6</text><text x="50" y="277" class="t">Episode trace</text><text x="50" y="297" class="s">turns · calls · results</text>
+<rect x="382" y="250" width="236" height="64" fill="#eef0fb"/><path d="M382.1 250.7 Q498.1 250.3 617.4 249.5 M618.7 250.0 Q618.3 283.2 619.0 313.9 M618.3 314.0 Q500.1 314.9 381.9 314.1 M381.9 315.1 Q383.0 283.8 383.1 249.4 M382.1 251.1 Q501.6 248.3 617.1 249.9 M617.0 249.4 Q616.0 282.8 618.7 315.0 M617.2 314.5 Q500.8 312.3 382.9 315.1 M381.3 315.1 Q381.5 281.9 383.2 250.8" fill="none" stroke="#4b56c8" stroke-width="1.4" stroke-linecap="round"/><circle cx="384" cy="252" r="11" fill="#4b56c8"/><text x="384" y="256" class="n" text-anchor="middle">4</text><text x="400" y="277" class="t">Environment.call</text><text x="400" y="297" class="s">validate → policy → 1 txn</text>
+<rect x="732" y="250" width="236" height="64" fill="#ffffff"/><path d="M731.2 249.8 Q850.1 249.2 967.3 249.6 M968.5 248.8 Q968.3 281.7 966.8 313.6 M968.3 314.0 Q847.9 316.3 732.7 315.1 M731.1 313.4 Q729.8 283.3 731.4 249.1 M731.8 251.0 Q851.5 248.8 967.2 251.0 M968.2 250.5 Q966.0 279.9 968.5 313.8 M967.0 315.1 Q850.6 315.4 731.0 314.9 M731.0 314.9 Q731.8 281.2 732.1 251.0" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linecap="round"/><circle cx="734" cy="252" r="11" fill="#1f2328"/><text x="734" y="256" class="n" text-anchor="middle">5</text><text x="750" y="277" class="t">Episode database</text><text x="750" y="297" class="s">state + append-only call log</text>
+<rect x="382" y="450" width="236" height="64" fill="#eef0fb"/><path d="M381.4 449.1 Q500.1 448.7 617.1 449.2 M616.9 449.3 Q617.1 481.1 618.6 513.5 M618.0 513.2 Q499.3 511.7 381.4 512.8 M382.6 514.1 Q380.5 481.9 383.0 449.1 M382.8 449.8 Q500.0 451.6 617.7 450.0 M618.5 451.2 Q617.2 483.6 618.5 514.3 M617.8 513.6 Q497.9 512.2 381.0 514.6 M381.4 513.2 Q380.0 483.6 382.9 450.4" fill="none" stroke="#4b56c8" stroke-width="1.4" stroke-linecap="round"/><circle cx="384" cy="452" r="11" fill="#4b56c8"/><text x="384" y="456" class="n" text-anchor="middle">7</text><text x="400" y="477" class="t">Evaluator</text><text x="400" y="497" class="s">10 criteria · violations</text>
+<rect x="32" y="450" width="236" height="64" fill="#ffffff"/><path d="M31.5 449.4 Q149.0 449.8 267.2 449.9 M267.4 451.1 Q270.3 482.2 267.4 515.1 M267.5 513.7 Q147.6 513.4 31.9 514.0 M31.3 514.0 Q29.6 480.9 31.0 449.8 M30.9 448.9 Q149.1 448.7 268.2 450.1 M268.6 450.4 Q269.0 483.8 267.7 513.6 M269.2 513.2 Q151.1 514.7 30.9 514.8 M32.9 514.3 Q33.1 483.5 31.1 450.1" fill="none" stroke="#1f2328" stroke-width="1.4" stroke-linecap="round"/><circle cx="34" cy="452" r="11" fill="#1f2328"/><text x="34" y="456" class="n" text-anchor="middle">8</text><text x="50" y="477" class="t">Results + benchmark</text><text x="50" y="497" class="s">k / n · Wilson 95% · API</text>
+<path d="M267.4 102.5 Q325.2 102.4 382.2 102.3 M382.0 102.4 Q377.8 100.4 372.2 97.7 M382.2 102.2 Q376.4 103.3 371.7 106.6" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="325.0" y="93.0" class="e" text-anchor="middle">ticket id</text>
+<path d="M618.4 89.5 Q675.8 91.5 732.0 89.8 M732.0 89.4 Q727.8 88.2 722.1 85.3 M732.2 89.5 Q727.6 91.8 721.6 94.5" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="675.0" y="81.0" class="e" text-anchor="middle">messages</text>
+<path d="M731.3 113.6 Q675.6 114.6 618.3 113.7 M618.0 114.2 Q623.6 116.7 628.1 118.3 M617.6 113.7 Q623.5 111.1 628.0 108.6" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><circle cx="645.2" cy="132.0" r="11" fill="#57606a"/><text x="645.2" y="136.0" class="n" text-anchor="middle">3</text><text x="661.2" y="136.0" class="e">tool call</text>
+<path d="M459.9 133.6 Q459.1 193.4 459.5 250.1 M460.0 250.0 Q462.3 244.1 465.3 239.7 M460.6 250.5 Q456.4 244.9 455.6 240.7" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="450.0" y="196.0" class="e" text-anchor="end">call</text>
+<path d="M539.2 250.0 Q539.8 191.4 539.4 133.8 M539.6 134.0 Q538.7 138.1 535.6 143.9 M540.5 134.2 Q541.7 139.9 544.8 143.3" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="550.0" y="196.0" class="e" text-anchor="start">result or error</text>
+<path d="M618.8 282.1 Q674.6 281.8 731.6 281.3 M731.8 282.4 Q725.9 280.2 722.5 276.8 M732.5 282.3 Q728.0 283.9 721.9 286.7" fill="none" stroke="#4b56c8" stroke-width="1.5" stroke-linecap="round"/><text x="675.0" y="273.0" class="e a" text-anchor="middle">BEGIN…COMMIT</text>
+<path d="M412.2 134.7 Q326.4 192.2 238.4 249.3 M237.5 250.4 Q242.9 250.3 248.6 248.2 M238.0 249.6 Q240.5 246.4 244.0 240.9" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="321.0" y="186.0" class="e" text-anchor="end">every turn and call</text>
+<path d="M100.8 313.6 Q100.5 381.4 100.1 449.8 M100.3 449.9 Q103.0 445.4 104.5 439.6 M100.5 449.6 Q97.5 444.7 95.0 440.4" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="92.0" y="386.0" class="e" text-anchor="end">stored</text>
+<path d="M199.7 313.3 Q300.2 381.2 402.1 450.6 M401.6 449.6 Q398.5 446.2 396.5 440.2 M402.5 450.6 Q396.4 448.4 390.7 447.9" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="309.0" y="378.0" class="e" text-anchor="start">tool outcomes</text>
+<path d="M790.6 313.5 Q698.3 381.2 607.8 449.9 M608.3 449.9 Q613.2 449.0 618.7 447.7 M607.5 449.7 Q611.7 444.2 613.1 440.4" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="713.0" y="386.0" class="e" text-anchor="start">before + after state</text>
+<path d="M382.5 482.6 Q326.5 481.2 267.4 481.4 M268.5 482.4 Q273.8 483.2 277.3 487.0 M268.5 482.0 Q273.2 478.4 277.8 477.7" fill="none" stroke="#57606a" stroke-width="1.5" stroke-linecap="round"/><text x="325.0" y="473.0" class="e" text-anchor="middle">verdict</text>
 </svg>

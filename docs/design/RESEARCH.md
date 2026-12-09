@@ -1,5 +1,7 @@
 # Design research
 
+The research behind the current interface. The rules that came out of it are in [DESIGN.md](../../DESIGN.md), and the layout choice is decision D22 in [DECISIONS.md](../../DECISIONS.md).
+
 Before the redesign I captured the live public pages of six products at 1440 px (December 2026) and read the screens, not articles about them. Third-party screenshots are not stored in this repository; the observations are.
 
 ## What I looked at, and what makes it work

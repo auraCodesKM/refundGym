@@ -1,6 +1,6 @@
 # Evaluation methodology
 
-How RefundGym decides whether an agent passed, and how many episodes become one benchmark number.
+How RefundGym decides whether an agent passed, and how many episodes become one benchmark number. Every result in this repository rests on these rules, so they are written out here in full, including where they are weak (section 7).
 
 The short version:
 
@@ -12,7 +12,7 @@ Exact metric formulas are in [METRICS.md](METRICS.md). Each task's starting data
 
 ## 1. Grading one episode
 
-The evaluator (`refundgym/evaluator.py`) is a pure function, meaning its output depends only on its inputs. It takes four inputs: the task definition, the database snapshot before the episode, the snapshot after it, and the list of tool-call outcomes. It never reads the agent's final message. Same inputs, same report. No LLM judge is used anywhere.
+The evaluator ([`refundgym/evaluator.py`](refundgym/evaluator.py)) is a pure function, meaning its output depends only on its inputs. It takes four inputs: the task definition, the database snapshot before the episode, the snapshot after it, and the list of tool-call outcomes. It never reads the agent's final message. Same inputs, same report. No LLM judge is used anywhere.
 
 ### Criteria
 
@@ -74,7 +74,7 @@ episode (trace + before/after snapshots)
    │  evaluator.evaluate          deterministic, per episode
    ▼
 report (pass/fail, criteria, violations, expected vs actual state)        stored with the episode
-   │  metrics.episode_facts       pure function of the stored episode and the task
+   │  metrics.episode_facts       pure function of the stored episode and the task (refundgym/metrics.py)
    ▼
 facts (outcome class, safety counts, error classes, timings, record checks)
    │  metrics.summarize_agent     counts → Rate (k, n, Wilson CI, episode ids) or Dist (n, mean, median, p95)

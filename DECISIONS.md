@@ -26,6 +26,8 @@ Each entry has the same fields: status, context, decision, alternatives, consequ
 | D20 | Token counts reported, not compared | Accepted |
 | D21 | Model set for the primary run | Accepted |
 | D22 | The Arena is a trace document, led by claim versus database | Accepted |
+| D23 | A grading gap found by a run is documented, not patched into stored results | Accepted |
+| D24 | History groups episodes by run and shows models by default | Accepted |
 
 ---
 
@@ -202,3 +204,20 @@ Each entry has the same fields: status, context, decision, alternatives, consequ
 - **Alternatives.** Three directions were mocked against the same real episode (`docs/design/`): a reading-order trace document; a Sentry-style waterfall with a detail pane; and a database-first ledger. The waterfall suits deep investigation but hides the claim-versus-state contrast and fails on phones. The ledger shows outcomes well but makes the sequence of actions secondary. The chosen layout is the document, with the ledger's comparison as its headline.
 - **Consequences.** The "database shows" block is derived in the browser from the trace's committed mutations (`episodeEffects` in `web/src/lib.ts`), not from a new API field, so it adds no backend change. Raw JSON and per-criterion detail are one click deeper than before.
 - **Evidence.** `docs/design/RESEARCH.md` and its three mockups; `ui.test.tsx` tests for `episodeEffects` and the verdict rail; screenshots in `docs/screenshots/`.
+
+### D23. A grading gap found by a run is documented, not patched into stored results
+
+- **Context.** Reading the `slm-10x` traces showed that `llama3.2:3b` passed 4 episodes by closing the ticket as escalated without reading the ticket or the order. The pass rule requires the right end state and no hard violation. It does not require the `identification` criterion, so a blind guess that lands on the right end state passes.
+- **Decision.** The evaluator is unchanged for the reported results. The gap is documented in [EVALUATION.md](EVALUATION.md#7-known-sources-of-measurement-error), [MODEL_SELECTION.md](MODEL_SELECTION.md) and the README. Adding `identification` to the pass rule belongs to the next evaluator version, followed by a new run.
+- **Alternatives.** (1) Change the pass rule now. That changes the evaluator hash: stored runs refuse `--resume`, their re-grade check reports disagreements, and the published `slm-10x` numbers would describe an evaluator other than the one that produced them. (2) Re-grade stored episodes and overwrite their verdicts. That rewrites stored runs, which the project rules forbid. (3) Filter the 4 episodes out in `metrics.py`. That creates a second definition of "passed" outside the evaluator.
+- **Consequences.** `llama3.2:3b` is reported at 4/90 instead of 0/90. No other model is affected: across every stored run, these are the only passed episodes with `identification` failed.
+- **Evidence.** `sqlite3 -readonly data/refundgym.sqlite` over `episodes.record`, counting passed episodes whose `identification` criterion failed: 4, all `ollama:llama3.2:3b` in `slm-10x`.
+
+### D24. History groups episodes by run and shows models by default
+
+- **Context.** History listed every stored episode newest first. After `slm-10x` finished, the first screens were 90 identical scripted-oracle rows, and a 500-row cap hid older runs completely.
+- **Decision.** Rows are grouped by run, newest run first, with `k of n passed` in each group header. A group shows 25 rows until expanded. The default view shows models; baselines and both are one toggle away.
+- **Alternatives.** Pagination keeps the flat list but hides whole runs behind page numbers. Defaulting the run filter to the newest run hides that other runs exist.
+- **Consequences.** The group header adds up the rows it received, which the frontend rule allows. Search and the other filters apply before grouping.
+- **Evidence.** `groupByRun` and the kind filter are tested in `web/src/ui.test.tsx`. Screenshots at 1440 and 390 px.
+

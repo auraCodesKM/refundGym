@@ -2,7 +2,7 @@
 
 Read-only audit of commit `a882356`. It ran on 2026-12-09 while benchmark run `slm-10x` was in progress (about 210 of 720 episodes stored). Nothing in this audit wrote to `data/`. The checks read the store as read-only (`sqlite3 -readonly`, `mode=ro`) and called the running API.
 
-Implementation issues found here were recorded, not fixed, during the audit. Rows marked "Was ISSUE" were fixed afterwards; each names the fixing commit.
+It answers one question: can the numbers and screens in this repository be trusted, and where can't they? Each row gives the evidence used, so it can be re-checked. Implementation issues found here were recorded, not fixed, during the audit. Rows marked "Was ISSUE" were fixed afterwards; each names the fixing commit.
 
 | Area | Status | Evidence | Remaining issue |
 |---|---|---|---|
@@ -31,3 +31,13 @@ Implementation issues found here were recorded, not fixed, during the audit. Row
 - `python3 scripts/check_run.py run-v2-small slm-10x` (committed, read-only): recomputes success, Wilson bounds, violation sets and per-task cells from raw rows, compares them with `/api/runs/{id}/report` and `/api/episodes`, and lists rates whose IDs don't resolve. Result: `run-v2-small` 50 checks, 0 mismatches; `slm-10x` (partial) 34 checks, 0 mismatches. On the partial run, `missing_items` lists still-pending items, as expected.
 - A Python scan of every stored trace for status/state consistency (results in the action-semantics row).
 - Headless Chrome screenshots against `uv run refundgym serve` on port 8000.
+
+## Follow-up after `slm-10x` finished (2026-12-10)
+
+- **Run integrity.** 720 of 720 items done, 0 harness errors, no missing or duplicated episodes. `python3 scripts/check_run.py slm-10x`: 98 checks, 0 mismatches. Its 22 notes are the drill-down issue above (three rate kinds count calls or tasks), still open.
+- **Loading, empty and error states: now verified.** Captured with [`scripts/screenshot.mjs`](../scripts/screenshot.mjs). It holds the report or episode request open to show the loading state, types into the History search to show the empty state, and loads the built UI from a static server with no API to show the error state. Two problems were found and fixed:
+  - A deep link to an episode showed the default task's "Not run yet" brief while the episode loaded. It now says "Loading episode `<id>`…".
+  - The API-unreachable message led with a raw JSON parse error. It now leads with the cause and the fix.
+- **Hygiene.** `.env.*` is now in `.gitignore`.
+- **Still open:** the three rate kinds whose drill-down can't list episodes, the crash window between `store.save` and marking the item done, and the browser-side "code changed since this run" note.
+
