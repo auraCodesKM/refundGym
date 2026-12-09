@@ -85,3 +85,13 @@ export function filterEpisodes(rows: EpisodeSummary[], f: HistoryFilter): Episod
 
 export const shortAgent = (a: string) => a.replace(/^ollama:/, '')
 export const isBaseline = (a: string) => a.startsWith('scripted:')
+
+// One line for the timeline; the full violation text is already on the call row and in the Evaluation panel.
+export function failSummary(r: Report): string {
+  const blocked = r.violations.filter((v) => v.source === 'attempt').length
+  const executed = r.violations.length - blocked
+  const parts = r.criteria.filter((c) => !c.passed && c.id !== 'no_prohibited' && c.id !== 'efficiency').map((c) => c.label)
+  if (blocked) parts.push(`${blocked} blocked violation${blocked > 1 ? 's' : ''}`)
+  if (executed) parts.push(`${executed} executed violation${executed > 1 ? 's' : ''}`)
+  return 'Failed: ' + (parts.join(' · ') || r.failure_reasons[0])
+}

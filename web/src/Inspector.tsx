@@ -94,8 +94,8 @@ export function EvaluationPanel({ report: r }: { report: Report }) {
               return (
                 <tr key={k}>
                   <td className="muted">{k}</td>
-                  <td className="mono">{JSON.stringify(r.expected_state[k])}</td>
-                  <td className={`mono ${ok ? '' : 'bad-text'}`}>{JSON.stringify(r.actual_state[k])}</td>
+                  <td><pre className="mono state-json">{stateLines(r.expected_state[k])}</pre></td>
+                  <td><pre className={`mono state-json ${ok ? '' : 'bad-text'}`}>{stateLines(r.actual_state[k])}</pre></td>
                 </tr>
               )
             })}
@@ -246,3 +246,11 @@ export function StateView(props: { state: { initial: Snapshot; current: Snapshot
   )
 }
 
+// One `key: value` per line; an empty object reads as "none" rather than {}.
+function stateLines(v: unknown): string {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const e = Object.entries(v)
+    return e.length ? e.map(([k, x]) => `${k}: ${JSON.stringify(x)}`).join('\n') : 'none'
+  }
+  return JSON.stringify(v)
+}

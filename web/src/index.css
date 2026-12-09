@@ -111,7 +111,7 @@ table { border-collapse: collapse; }
 .kv-table td { padding: 5px 8px; border-top: 1px solid var(--hairline); vertical-align: top; }
 
 /* ---------- shell */
-.shell { display: grid; grid-template-rows: 44px 1fr; height: 100%; }
+.shell { display: grid; grid-template-rows: 44px 1fr; grid-template-columns: minmax(0, 1fr); height: 100%; }
 .topbar { display: flex; align-items: center; gap: var(--s5); padding: 0 var(--s4); border-bottom: 1px solid var(--hairline); }
 .brand { display: flex; align-items: center; gap: var(--s2); font-weight: 600; letter-spacing: -0.2px; }
 .mark { color: var(--ink); flex: none; }
@@ -403,7 +403,15 @@ table { border-collapse: collapse; }
   .main { overflow: auto; }
   .topbar { gap: var(--s3); }
   .topbar .right { display: none; }
+  .topbar { overflow-x: auto; scrollbar-width: none; }
+  .wordmark { display: none; }
+  table.metrics { display: block; overflow-x: auto; }
+  .kv-table td { overflow-wrap: anywhere; }
+  .page-head { flex-wrap: wrap; }
+  .page-head .select { min-width: 0; max-width: 100%; }
+  .input { min-width: 0; flex: 1 1 100%; }
 }
 .eval table { width: 100%; table-layout: fixed; }
 .eval td { word-break: break-word; }
 .vbar > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state-json { font-size: var(--text-xs); white-space: pre-wrap; overflow-wrap: anywhere; color: inherit; }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { fmtArgs, fmtMs } from './format'
 import { ActionDetail, EvaluationPanel, Mutations, StateView } from './Inspector'
-import { actionStatus, groupTimeline, STATUS_LABEL, shortAgent, type Action } from './lib'
+import { actionStatus, failSummary, groupTimeline, STATUS_LABEL, shortAgent, type Action } from './lib'
 import { stateAt } from './state'
 import type { AgentInfo, EpisodeEvent, Mutation, Report, Task } from './types'
 
@@ -29,7 +29,10 @@ export default function Arena(props: {
   const [episodeAgent, setEpisodeAgent] = useState('')
   const [selected, setSelected] = useState<number | null>(null) // seq of the selected tool_call
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [tab, setTab] = useState<Tab>((new URLSearchParams(window.location.hash.slice(1)).get('tab') as Tab) || 'eval')
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = new URLSearchParams(window.location.hash.slice(1)).get('tab')
+    return t === 'state' || t === 'database' ? 'state' : 'eval' // 'database' is the visible tab label
+  })
   const [now, setNow] = useState(0)
   const [startedAt, setStartedAt] = useState(0)
   const esRef = useRef<EventSource | null>(null)
@@ -270,7 +273,7 @@ export default function Arena(props: {
                   <div className="tl-kind">Final state evaluated</div>
                   <div>
                     <span className={`badge ${report.passed ? 'ok' : 'bad'}`}>{report.passed ? 'PASS' : 'FAIL'}</span>{' '}
-                    <span className="muted">{report.passed ? 'Database matches the expected end state.' : report.failure_reasons[0]}</span>
+                    <span className="muted">{report.passed ? 'Database matches the expected end state.' : failSummary(report)}</span>
                   </div>
                   {report.violations.filter((v) => v.source !== 'attempt').map((v, i) => (
                     <div key={i} className="exec-violation"><span className="badge bad">executed violation</span> {v.detail}</div>
@@ -348,3 +351,4 @@ function RunBadge({ status, report }: { status: RunStatus; report?: Report }) {
   if (!report) return <span className="badge">Done</span>
   return <span className={`badge ${report.passed ? 'ok' : 'bad'}`}>{report.passed ? 'PASS' : 'FAIL'}</span>
 }
+

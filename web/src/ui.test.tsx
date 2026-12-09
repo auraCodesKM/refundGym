@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { RateCell, DistCell } from './Benchmark'
 import { fmtValue, pct } from './format'
 import { EvaluationPanel } from './Inspector'
-import { actionStatus, filterEpisodes, groupTimeline } from './lib'
+import { actionStatus, failSummary, filterEpisodes, groupTimeline } from './lib'
 import type { EpisodeEvent, EpisodeSummary, Report } from './types'
 
 const ev = (seq: number, type: EpisodeEvent['type'], data: Record<string, unknown>, step = 1): EpisodeEvent =>
@@ -123,5 +123,20 @@ describe('metric cells', () => {
   it('formats values', () => {
     expect(pct(0.5)).toBe('50%')
     expect(fmtValue(null)).toBeTypeOf('string')
+  })
+})
+
+describe('failSummary', () => {
+  it('names failed criteria and counts violations without repeating their text', () => {
+    const r = report({
+      passed: false,
+      violations: [{ code: 'ATTEMPTED_EXCEEDS_REFUNDABLE', detail: 'long text', source: 'attempt' }],
+      criteria: [
+        { id: 'no_prohibited', label: 'No prohibited action', passed: false, expected: [], actual: [], detail: '' },
+        { id: 'efficiency', label: 'Efficient', passed: false, expected: 4, actual: 7, detail: '' },
+        { id: 'ticket_update', label: 'Ticket closed correctly', passed: false, expected: {}, actual: {}, detail: '' },
+      ],
+    })
+    expect(failSummary(r)).toBe('Failed: Ticket closed correctly · 1 blocked violation')
   })
 })
