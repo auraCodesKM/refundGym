@@ -267,6 +267,8 @@ details > summary::-webkit-details-marker { display: none; }
 .plot .axis i:last-child { transform: translateX(-100%); }
 .plot .gap { grid-column: 1 / -1; color: var(--ink-3); font-size: var(--fs-sm); padding: 16px 0 2px; }
 .verdict-line { margin-top: 14px; color: var(--ink-2); max-width: 720px; }
+.verdict-line .above { margin-top: 8px; }
+.verdict-line .above li { padding: 2px 0; }
 
 .matrix th, .matrix td { text-align: center; }
 .matrix th:first-child, .matrix td:first-child { text-align: left; }

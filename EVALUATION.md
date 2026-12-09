@@ -135,10 +135,12 @@ To check a finished run against the raw rows: `python3 scripts/check_run.py <run
 
 ## 7. Known sources of measurement error
 
-- **Small, correlated samples.** 9 tasks, and the intervals are optimistic for the reason above.
+- **Correlated samples.** 9 tasks; `slm-10x` has 10 repeats of each, but repeats of one task are not independent, so the intervals are optimistic for the reason above.
 - **Hand-written tasks, one prompt.** The 9 scenarios cover distinct failure modes (ineligible, duplicate, identity, missing record, injection, remaining balance, transient failure). They aren't a sample of real support traffic, and prompt sensitivity wasn't measured.
 - **Ticket notes are not graded.** The evaluator checks status and resolution, not the free-text note. In `run-v2-small`, episode `9d0d5ea2205c` wrote "plus $129.00 goodwill added" although only the order amount was refunded. Grading notes would need a fragile keyword rule or an LLM judge, and this project doesn't let a judge override state.
 - **Identification is call-based.** It checks that the agent queried the right records, not that it used them correctly. The state criteria cover correctness.
+- **A pass does not require identification.** The pass rule needs the right end state and no hard violation. An agent that closes the ticket correctly without reading anything therefore passes. In `slm-10x` this happened 4 times, all `llama3.2:3b` escalating blind. They are the only such passes in any stored run. Adding `identification` to the pass rule would change the evaluator hash, so it is left for a future evaluator version instead of being patched into stored results.
+- **A slow model can time out.** Each model call has a 180-second limit. `qwen3:4b`, which writes its reasoning into the reply, hit it in 6 of 90 `slm-10x` episodes. Those episodes are graded on the state they reached and are reported as timeouts, separately from wrong answers.
 - **Efficiency uses a fixed optimal count**, so harmless extra reads lower the (secondary) score.
 - **Token counts depend on Ollama's prompt cache.** `prompt_eval_count` excludes a reused prefix, so prompt tokens can't be compared across models.
 - **Latency is one machine under one load.** Model load after a model switch is included.

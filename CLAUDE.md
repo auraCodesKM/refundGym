@@ -17,6 +17,7 @@ Playbook steps that need no extra agents still apply: name the data shape first,
 - `refundgym/`: `env.py` (schema, 7 tools, policy, transactions) · `tasks.py` (fixtures, expected states) · `agents.py` (Ollama adapter, scripted baselines) · `runner.py` (bounded loop, trace) · `evaluator.py` · `metrics.py` + `metric_defs.json` · `store.py` (episodes, runs, run_items) · `integrity.py` · `taskdoc.py` · `api.py` (FastAPI + SSE) · `cli.py`
 - `web/src/`: `Arena.tsx` (run bar, claim vs database, trace), `Inspector.tsx` (verdict rail, side-panel views), `Benchmark.tsx`, `Pages.tsx` (Tasks, History), `lib.ts` (trace grouping, action status, episode effects), `format.ts`, `index.css` (all design tokens)
 - `tests/`: pytest, no Ollama. `web/src/*.test.tsx`: vitest.
+- `scripts/watch_run.sh [run-id] [seconds]`: read-only live progress and ETA of a benchmark run.
 - `scripts/check_run.py <run-id>`: read-only reconciliation of API aggregates against raw SQL (needs `serve` running). `python3 scripts/architecture_svg.py` regenerates the README diagram.
 - Generated, never hand-edit: `METRICS.md`, `TASKS.md`, `docs/architecture.svg`.
 

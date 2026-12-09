@@ -193,7 +193,7 @@ Each entry has the same fields: status, context, decision, alternatives, consequ
 - **Decision.** Six installed models whose Ollama metadata lists tool support, from 3B to 9B, plus both baselines, in run `slm-10x`.
 - **Alternatives.** Pulling more models (disk-limited); `ministral-3:3b`, pulled and removed after Ollama 0.40.21 failed to load its projector ("wrong number of tensors"). Its two failed CLI episodes stay in the store.
 - **Consequences.** Advertised tool support turned out not to mean usable tool calling (`llama3.2:3b`, see MODEL_SELECTION.md).
-- **Evidence.** Run `slm-10x` config; results pending its completion.
+- **Evidence.** Run `slm-10x`: 720/720 items, 0 harness errors, `check_run.py` 98 checks with 0 mismatches. Results and failure readings are in MODEL_SELECTION.md.
 
 ### D22. The Arena is a trace document, led by claim versus database
 

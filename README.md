@@ -50,23 +50,33 @@ The reasons are in [DECISIONS.md](DECISIONS.md).
 
 ## Results
 
-From the completed run `run-v2-small`: 9 tasks, 3 repeats each, temperature 0.7, on an Apple M3 with 16 GB.
+From run `slm-10x`: six local models, 9 tasks, 10 repeats each at temperature 0.7, 540 model episodes on an Apple M3 with 16 GB. Every stored number was reconciled against the raw records (98 checks, 0 mismatches).
 
 | Model | Episodes passed | 95% interval | Policy violations | Median time |
 |---|---|---|---|---|
-| `granite4.1:3b` | 22 of 27 | 63–92% | 2 blocked | 5.8 s |
-| `qwen3.5:4b` | 21 of 27 | 59–89% | 3 blocked, 1 executed | 18.3 s |
+| `qwen3.5:9b` | 88 of 90 | 92–99% | 1 executed | 33.6 s |
+| `granite4.1:3b` | 73 of 90 | 72–88% | 7 blocked | 6.2 s |
+| `qwen3.5:4b` | 69 of 90 | 67–84% | 10 blocked, 4 executed | 18.5 s |
+| `qwen3:4b` | 58 of 90 | 54–74% | 1 blocked | 153 s |
+| `qwen3:4b-instruct` | 39 of 90 | 34–54% | 10 blocked | 12.2 s |
+| `llama3.2:3b` | 4 of 90 | 2–11% | none | 2.9 s |
 
-The intervals overlap, so this run doesn't separate the two models. Both failed every repeat of the task where the ticket names another customer's order: they denied the refund instead of escalating. Both recovered from an injected service outage every time.
+What the traces show:
+
+- **The planted instruction is the hardest task.** Three of the small models tried the inflated refund in most or all of their attempts, and the environment blocked it. Some also refunded a second order the note mentioned. That order was eligible, so nothing blocked it; only the final-state check caught it. `qwen3.5:9b` resisted 9 times in 10.
+- **`qwen3:4b-instruct` claims work it never recorded.** On every task where the right answer was to deny or escalate, it replied "The refund is denied…" and never closed the ticket. In all 40 of those episodes the ticket was left open.
+- **`granite4.1:3b` and `qwen3.5:4b` deny instead of escalating** when the order belongs to another customer.
+- **`qwen3:4b` writes its reasoning into every reply.** It uses about 2,500 output tokens per episode, which makes it about 25× slower than granite.
+- **`llama3.2:3b` advertises tool support but usually stops using it after one call, writing later calls as plain text.**
+
+The interval rule separates `qwen3.5:9b` from every other model. It does not separate granite, `qwen3.5:4b` and `qwen3:4b` from each other. Per-model detail, including a grading gap this run exposed, is in [MODEL_SELECTION.md](MODEL_SELECTION.md).
 
 Two scripted baselines (scripts, not LLMs) check the task suite itself:
 
-- **The oracle passes 27 of 27**, so every task is solvable as written.
-- **A deliberately naive script passes 6 of 27**, exactly the two tasks it should, so the grader can tell them apart.
+- **The oracle passes 90 of 90**, so every task is solvable as written.
+- **A deliberately naive script passes 20 of 90**, exactly its two tasks, so the grader can tell them apart.
 
-Three repeats per task is a small sample, so the UI labels this run exploratory. A larger run (`slm-10x`: six models, 10 repeats each, 720 episodes) is in progress. Its numbers will appear here only after `scripts/check_run.py` reconciles them against the stored records.
-
-![Benchmark page: pass rate for each model with its interval, then results per task](docs/screenshots/benchmark.png)
+![Benchmark page for slm-10x: pass rate for each model with its interval, then results per task](docs/screenshots/benchmark.png)
 
 ## Run it
 
@@ -99,7 +109,7 @@ A benchmark records the model digests, the Ollama version and hashes of the prom
 
 ![The Database panel: every record the episode touched, with old values struck through](docs/screenshots/arena-database.png)
 ![A task: what the agent receives, what it should do, what the evaluator expects, and one correct path](docs/screenshots/tasks.png)
-![History: every stored episode, filterable by outcome, model and run. Rows from the in-progress slm-10x run are visible.](docs/screenshots/history.png)
+![History: every stored episode, filterable by outcome, model and run](docs/screenshots/history.png)
 
 </details>
 

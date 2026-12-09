@@ -240,21 +240,24 @@ function PassPlot({ llms, bases, open }: { llms: AgentReport[]; bases: AgentRepo
 }
 
 function Comparisons({ report }: { report: RunReport }) {
-  const clear = report.comparisons.filter((c) => c.overall === 'a_better' || c.overall === 'b_better')
   if (report.comparisons.length === 0) return <p className="verdict-line">Only one model in this run, so nothing to compare.</p>
+  const above = new Map<string, string[]>()
+  for (const c of report.comparisons) {
+    if (c.overall !== 'a_better' && c.overall !== 'b_better') continue
+    const [hi, lo] = c.overall === 'a_better' ? [c.a, c.b] : [c.b, c.a]
+    above.set(hi, [...(above.get(hi) ?? []), lo])
+  }
+  const clear = [...above.values()].reduce((n, l) => n + l.length, 0)
+  if (clear === 0) return <p className="verdict-line">No model is clearly ahead: for every pair of models, the intervals overlap.</p>
   return (
-    <p className="verdict-line">
-      {clear.length === 0
-        ? <>No model is clearly ahead: for every pair of models, the intervals overlap.</>
-        : <>
-            {clear.length} of {report.comparisons.length} model pairs have non-overlapping intervals:{' '}
-            {clear.map((c, i) => {
-              const [hi, lo] = c.overall === 'a_better' ? [c.a, c.b] : [c.b, c.a]
-              return <span key={i} className="mono">{i ? ', ' : ''}{shortAgent(hi)} over {shortAgent(lo)}</span>
-            })}
-            . The other pairs show no clear difference. This is a conservative check, not a significance test.
-          </>}
-    </p>
+    <div className="verdict-line">
+      <p>{clear} of {report.comparisons.length} model pairs have non-overlapping intervals. This is a conservative check, not a significance test; other pairs show no clear difference.</p>
+      <ul className="above">
+        {[...above.entries()].sort((x, y) => y[1].length - x[1].length).map(([hi, los]) => (
+          <li key={hi}><span className="mono">{shortAgent(hi)}</span> <span className="faint">is above</span> <span className="mono dim">{los.map(shortAgent).join(', ')}</span></li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
