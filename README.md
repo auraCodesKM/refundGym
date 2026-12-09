@@ -65,7 +65,7 @@ A grader that read the reply would believe $179.00 went out. A grader that check
 
 ## Architecture
 
-![RefundGym architecture in three lanes. Episode loop: task fixture, runner, agent. Execution: episode trace, Environment.call with 7 tools, episode SQLite. After the episode: evaluator and run report.](docs/architecture.svg)
+![RefundGym: how an episode gets graded. Task to runner, runner to agent and back, tool calls into Environment.call inside a per-episode SQLite environment, the final database state to the evaluator, then the verdict.](docs/architecture.svg)
 
 1. **A task** names a ticket and seeds a fresh SQLite file: customers, orders, payments, refunds, one support ticket.
 2. **The runner** gives the agent the instruction, the refund policy and seven tool schemas, and allows at most 10 model turns.
