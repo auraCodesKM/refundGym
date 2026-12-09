@@ -49,8 +49,8 @@ Generated from `refundgym/metrics.py` (`uv run refundgym metrics-doc > METRICS.m
 | Transient service errors (`transient_errors`) | Calls rejected with SERVICE_UNAVAILABLE (injected fault). The environment's fault, not the agent's. | transient errors / all calls | tool_result | Only the transient-failure task injects faults. |
 | Unclassified errors (`other_errors`) | Rejected calls whose error code has no class. Should be zero; non-zero means the taxonomy is out of date. | unclassified / all calls | tool_result | — |
 | Repeated identical reads (`duplicate_reads`) | A successful read-only call with exactly the same tool and arguments as an earlier successful read, with no successful mutation in between. The only call counted as objectively unnecessary. | repeated reads / all calls | tool_call/tool_result events | Different reads that return overlapping data are not counted. |
-| Retries (`retries`) | A call to the same tool immediately after a rejected or invalid call to it. | retries / all calls | call sequence | — |
-| Recovered retries (`recovered_retries`) | Retries that succeeded. | successful retries / retries | call sequence | Retrying a policy rejection with a corrected amount also counts as recovered. |
+| Retried failures (`retries`) | Rejected or invalid calls that the agent followed, anywhere later in the episode, with another call to the same tool. | retried failed calls / failed calls | call sequence | Does not check that the retry fixed the cause. |
+| Recovered retries (`recovered_retries`) | Retried failures where a later call to the same tool succeeded. | recovered / retried failed calls | call sequence | Retrying a policy rejection with a corrected amount also counts as recovered. |
 | Turns to success (`turns_to_success`) | Model turns in successful episodes. | median of turns, successful episodes | decision events | — |
 
 ## Reliability

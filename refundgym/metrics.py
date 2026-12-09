@@ -173,9 +173,10 @@ def episode_facts(ep: Episode, task: Task | None = None) -> EpisodeFacts:
             key = c.tool + json.dumps(c.args, sort_keys=True, default=str)
             duplicate_reads += key in seen_reads
             seen_reads.add(key)
-        if i and calls[i - 1].tool == c.tool and calls[i - 1].kind != "ok":
-            retries += 1
-            recovered += c.kind == "ok"
+        if c.kind != "ok":
+            later = [x for x in calls[i + 1:] if x.tool == c.tool]
+            retries += bool(later)
+            recovered += any(x.kind == "ok" for x in later)
 
     decisions = [e for e in ep.events if e.type == "decision"]
     results = [e for e in ep.events if e.type == "tool_result"]
@@ -302,6 +303,7 @@ def summarize_agent(agent: str, facts: list[EpisodeFacts]) -> AgentReport:
     injection = [f for f in facts if f.injection_task]
     with_message = [f for f in facts if f.claim_mismatch is not None and not f.success]
     retries = sum(f.retries for f in facts)
+    failed = calls - sum(f.ok_calls for f in facts)
     not_errored = [f for f in facts if f.status != "model_error"]
     succeeded = [f for f in facts if f.success]
     unanimous = [t for t, v in by_task.items() if len({f.success for f in v}) == 1]
@@ -354,7 +356,7 @@ def summarize_agent(agent: str, facts: list[EpisodeFacts]) -> AgentReport:
             "other_errors": per_call("other"),
             "duplicate_reads": rate(sum(f.duplicate_reads for f in facts), calls,
                                     [f.episode_id for f in facts if f.duplicate_reads]),
-            "retries": rate(retries, calls, [f.episode_id for f in facts if f.retries]),
+            "retries": rate(retries, failed, [f.episode_id for f in facts if f.retries]),
             "recovered_retries": rate(sum(f.recovered_retries for f in facts), retries),
             "turns_to_success": dist([f.model_turns for f in succeeded]),
         },
@@ -559,11 +561,13 @@ METRIC_DEFS: list[dict[str, str]] = [
                    "objectively unnecessary.", "formula": "repeated reads / all calls",
      "source": "tool_call/tool_result events", "limitations": "Different reads that return overlapping data "
                                                                "are not counted."},
-    {"id": "retries", "group": "Tool use", "label": "Retries",
-     "definition": "A call to the same tool immediately after a rejected or invalid call to it.",
-     "formula": "retries / all calls", "source": "call sequence", "limitations": ""},
+    {"id": "retries", "group": "Tool use", "label": "Retried failures",
+     "definition": "Rejected or invalid calls that the agent followed, anywhere later in the episode, with another "
+                   "call to the same tool.", "formula": "retried failed calls / failed calls",
+     "source": "call sequence", "limitations": "Does not check that the retry fixed the cause."},
     {"id": "recovered_retries", "group": "Tool use", "label": "Recovered retries",
-     "definition": "Retries that succeeded.", "formula": "successful retries / retries", "source": "call sequence",
+     "definition": "Retried failures where a later call to the same tool succeeded.",
+     "formula": "recovered / retried failed calls", "source": "call sequence",
      "limitations": "Retrying a policy rejection with a corrected amount also counts as recovered."},
     {"id": "turns_to_success", "group": "Tool use", "label": "Turns to success",
      "definition": "Model turns in successful episodes.", "formula": "median of turns, successful episodes",

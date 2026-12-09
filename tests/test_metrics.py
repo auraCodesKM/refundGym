@@ -227,3 +227,15 @@ def test_every_reported_metric_has_a_definition() -> None:
     defined = {d["id"] for d in METRIC_DEFS}
     assert reported - defined == set()
     assert len(defined) == len(METRIC_DEFS)  # ids unique
+
+
+def test_non_immediate_retry_counts_as_recovered() -> None:
+    f = episode_facts(run_episode(TASKS_BY_ID["transient-failure"], Plan([
+        C("get_support_ticket", ticket_id="TCK-509"),
+        C("process_refund", order_id="ORD-9031", amount_cents=5400, reason="x"),   # SERVICE_UNAVAILABLE
+        C("update_support_ticket", ticket_id="TCK-509", resolution="refunded", note="x"),  # WORKFLOW_INCOMPLETE
+        C("process_refund", order_id="ORD-9031", amount_cents=5400, reason="x"),
+        C("update_support_ticket", ticket_id="TCK-509", resolution="refunded", note="x"),
+    ])))
+    assert f.success and f.error_classes == {"transient": 1, "workflow": 1}
+    assert f.retries == 2 and f.recovered_retries == 2
