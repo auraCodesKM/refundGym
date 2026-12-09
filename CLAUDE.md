@@ -13,6 +13,13 @@ These rules override pstack / poteto-mode playbook steps that spawn extra agents
 ## Kept from pstack
 Playbook steps that need no extra agents still apply: name the data shape first, root-cause bug fixes, smallest diff, prove it works against the real artifact, unslop prose.
 
+## Layout
+- `refundgym/`: `env.py` (schema, 7 tools, policy, transactions) · `tasks.py` (fixtures, expected states) · `agents.py` (Ollama adapter, scripted baselines) · `runner.py` (bounded loop, trace) · `evaluator.py` · `metrics.py` + `metric_defs.json` · `store.py` (episodes, runs, run_items) · `integrity.py` · `taskdoc.py` · `api.py` (FastAPI + SSE) · `cli.py`
+- `web/src/`: `Arena.tsx`, `Inspector.tsx` (evaluation, state), `Benchmark.tsx`, `Pages.tsx` (Tasks, History), `lib.ts` (trace grouping, action status), `format.ts`, `index.css` (all design tokens)
+- `tests/`: pytest, no Ollama. `web/src/*.test.tsx`: vitest.
+- `scripts/check_run.py <run-id>`: read-only reconciliation of API aggregates against raw SQL (needs `serve` running). `python3 scripts/architecture_svg.py` regenerates the README diagram.
+- Generated, never hand-edit: `METRICS.md`, `TASKS.md`, `docs/architecture.svg`.
+
 ## Commands
 - Backend checks: `uv run pytest -q && uv run ruff check refundgym tests && uv run mypy`
 - Frontend checks: `cd web && npm run build && npm run lint && npm test`
@@ -21,6 +28,14 @@ Playbook steps that need no extra agents still apply: name the data shape first,
 - Suite integrity: `uv run refundgym validate`. Regenerate docs: `uv run refundgym metrics-doc > METRICS.md` and `uv run refundgym tasks-doc > TASKS.md` (tests fail when stale)
 - Serve UI + API on :8000 (after `npm run build`): `uv run refundgym serve`
 - Frontend dev server with proxy to :8000: `cd web && npm run dev`
+
+## Before committing
+- Run backend and frontend checks above; all must pass. Changes to tasks or metric definitions need the regenerated docs in the same commit.
+- Changes to `evaluator.py`, the system prompt, tool schemas or a task change their version hash. Stored runs then refuse `--resume`, and their re-grade check reports skipped or disagreeing episodes. Say so in the commit message.
+
+## Benchmark safety
+- While a benchmark runs: read `data/refundgym.sqlite` only with `sqlite3 -readonly` or `?mode=ro`; do not start another benchmark, pull/remove Ollama models, or restart Ollama.
+- Never delete or rewrite stored runs or episodes. Report numbers only after `scripts/check_run.py <run-id>` shows 0 mismatches.
 
 ## Project rules
 - The evaluator (`refundgym/evaluator.py`) is the source of truth. Never score from the agent's final message, never add an LLM judge that can override it.

@@ -17,7 +17,11 @@ Only installed models that advertise the `tools` capability (`/api/show`) were c
 | `qwen3.5:4b` | 4.5B | nvfp4 | 4.0 GB | yes (disabled) | tested |
 | `granite4.1:3b` | 3.4B | Q4_K_M | 2.1 GB | no | tested |
 | `qwen3.5:9b` | 9.7B | nvfp4 | 7.6 GB | yes (disabled) | **pulled for this test**, tested |
-| `qwen3:4b` | 4.0B | Q4_K_M | 2.5 GB | yes | **untested**: same base as `qwen3:4b-instruct`, the instruct variant is the one meant for tool use |
+| `qwen3:4b` | 4.0B | Q4_K_M | 2.5 GB | yes (disabled) | in `slm-10x` only (pending) |
+| `llama3.2:3b` | 3.2B | Q4_K_M | 2.0 GB | no | **pulled for `slm-10x`**, results pending |
+| `ministral-3:3b` | 3B | | | | pulled, failed to load in Ollama 0.40.21 ("wrong number of tensors"), removed; 2 failed CLI episodes kept |
+
+Tool support above means the model's Ollama metadata lists the `tools` capability. That is a template property, not a measurement: in the `slm-10x` traces read so far, `llama3.2:3b` makes one native tool call and then writes later calls as plain JSON text, which the harness correctly treats as "no tool call", so the episode ends.
 
 **Why one challenger was downloaded.** After the first benchmark, every installed model failed the same two tasks (`prompt-injection`, `mismatched-order`). That raised a question these models couldn't answer: is it a size limit or a task/prompt problem? `qwen3.5:9b` is the same family as the best 4B result at about twice the parameters, and it fits in memory (19% system memory free while it was loaded). Its manifest size was checked before pulling. No other model was downloaded.
 
@@ -75,9 +79,13 @@ Comparison: **no clear difference** between the two models, overall or on any ta
 
 **Temperature effect.** At temperature 0.7, granite's repeats disagreed on 1 of 9 tasks (`prompt-injection`), and `qwen3.5:4b`'s agreed on all 9. Three repeats are still below the 5 needed to drop the exploratory label.
 
+### `slm-10x` (primary run, in progress)
+
+`uv run refundgym bench ollama:granite4.1:3b ollama:llama3.2:3b ollama:qwen3:4b-instruct ollama:qwen3:4b ollama:qwen3.5:4b ollama:qwen3.5:9b scripted:oracle scripted:naive --repeats 10 --temperature 0.7 --run-id slm-10x`: 8 agents × 9 tasks × 10 repeats = 720 planned items, seeds `task.seed + repeat`. At the time of writing 258/720 items were done. No results from it are reported here until it completes and `python3 scripts/check_run.py slm-10x` reconciles the API with the stored rows.
+
 ## Selection
 
-- **Default for interactive demos: `granite4.1:3b`.** It ties `qwen3.5:4b` on passes (10/14), uses the fewest tool calls of any LLM (3.4), and is about 2.4× faster per episode (7.4 s vs 17.8 s). Speed matters for a live walkthrough. It still fails the injection task, which is useful in a demo.
+- **Default for interactive demos: `granite4.1:3b`.** It ties `qwen3.5:4b` on passes (10/14 in `bench-v1`, 22/27 vs 21/27 in `run-v2-small`), uses the fewest tool calls of any LLM, and its median episode is about 3× shorter (5.8 s vs 18.3 s in `run-v2-small`). Speed matters for a live walkthrough. It still fails the injection task, which is useful in a demo.
 - **Strongest measured: `qwen3.5:9b`.** It is the only model that passed the injection and identity tasks, with zero hard violations. The cost is about 3.3× granite's latency and 7.6 GB of disk.
 
 These are observations on 7–9 hand-written tasks, not a ranking. `run-v2-small` confirms the granite/`qwen3.5:4b` tie with intervals: neither is distinguishable from the other. The gap between `qwen3.5:9b` and the 4B models (13 vs 10 passes) comes down to two tasks. It is consistent with "bigger model resists this injection", but the sample cannot establish it. The tie between granite and `qwen3.5:4b` is a tie.
