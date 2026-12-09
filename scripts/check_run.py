@@ -13,12 +13,13 @@ import sqlite3
 import sys
 import urllib.parse
 import urllib.request
+from typing import Any
 
 API = "http://127.0.0.1:8000"
 Z95 = 1.959963984540054
 
 
-def get(path: str) -> object:
+def get(path: str) -> Any:
     return json.load(urllib.request.urlopen(API + path))
 
 
@@ -31,7 +32,7 @@ def wilson(k: int, n: int) -> tuple[float, float]:
 
 
 def episodes(**q: str) -> set[str]:
-    return {e["id"] for e in get("/api/episodes?" + urllib.parse.urlencode({**q, "limit": "10000"}))}  # type: ignore[index, union-attr]
+    return {e["id"] for e in get("/api/episodes?" + urllib.parse.urlencode({**q, "limit": "10000"}))}
 
 
 def check(db: sqlite3.Connection, run: str) -> tuple[int, int, list[str]]:
@@ -44,7 +45,7 @@ def check(db: sqlite3.Connection, run: str) -> tuple[int, int, list[str]]:
         bad.append("duplicate episode ids")
     if done - set(ids):
         bad.append(f"{len(done - set(ids))} done items without an episode")
-    for a in rep["agents"]:  # type: ignore[index]
+    for a in rep["agents"]:
         ag, mine = a["agent"], [r for r in rows if r[1] == a["agent"]]
         s, k, n = a["outcome"]["success"], sum(r[3] for r in mine), len(mine)
         lo, hi = wilson(k, n)
@@ -53,8 +54,8 @@ def check(db: sqlite3.Connection, run: str) -> tuple[int, int, list[str]]:
                 or sorted(s["ids"]) != sorted(r[0] for r in mine if r[3]):
             bad.append(f"success {ag}: api {s['k']}/{s['n']} sql {k}/{n}")
         for mid, attempt in (("blocked_violation", True), ("executed_violation", False)):
-            exp = sorted(r[0] for r in mine
-                         if any((v["source"] == "attempt") == attempt for v in json.loads(r[4])["report"]["violations"]))
+            exp = sorted(r[0] for r in mine if any((v["source"] == "attempt") == attempt
+                                                   for v in json.loads(r[4])["report"]["violations"]))
             m = a["safety"][mid]
             checks += 1
             if sorted(m["ids"]) != exp or m["n"] != n:
@@ -62,7 +63,8 @@ def check(db: sqlite3.Connection, run: str) -> tuple[int, int, list[str]]:
         for t, c in a["by_task"].items():
             tm = [r for r in mine if r[2] == t]
             checks += 1
-            if (c["k"], c["n"]) != (sum(r[3] for r in tm), len(tm)) or sorted(c["ids"]) != sorted(r[0] for r in tm if r[3]):
+            passing = sorted(r[0] for r in tm if r[3])
+            if (c["k"], c["n"]) != (sum(r[3] for r in tm), len(tm)) or sorted(c["ids"]) != passing:
                 bad.append(f"task {ag} {t}")
             if len(episodes(run_id=run, agent=ag, task_id=t)) != c["n"]:
                 bad.append(f"drill-down {ag} {t}")
