@@ -1,6 +1,10 @@
 # Architecture
 
-RefundGym is one Python package (`refundgym/`), one SQLite results file, and one static React app. Nothing runs remotely. The evaluated model runs in local Ollama.
+How RefundGym works, from a model's first message to a number on the Benchmark page.
+
+In short: a **runner** passes messages between a local model and an **environment**. The environment is a small SQLite database plus seven tools, and every tool call goes through one function that validates it, enforces the refund policy and writes the result. When the episode ends, a pure **evaluator** compares the final database with what the task expected. Everything is stored as one JSON record per episode, and **metrics** are recomputed from those records on each request.
+
+It is one Python package (`refundgym/`), one SQLite results file and one static React app. Nothing runs remotely; the model runs in local Ollama.
 
 ## System overview
 
@@ -167,4 +171,9 @@ The UI replays `mutations` over the task fixture to show the database at any ste
 
 ## Frontend
 
-`web/src/lib.ts` folds the flat trace into turns (`groupTimeline`) and classifies each call (`actionStatus`). A rejected call shows as a blocked violation only when the stored report contains the matching `ATTEMPTED_<code>`. `Benchmark.tsx` renders `/api/runs/{id}/report` as received. The browser computes only display details: the latency-axis scale, the "code changed since this run" badge and the Arena's differing-field count (see [docs/AUDIT.md](docs/AUDIT.md)). `npm test` (vitest) covers the trace helpers and server-side renders of the evaluation panel and metric cells.
+The browser formats what the API returns. It does not compute metrics.
+
+- `web/src/lib.ts` folds the flat trace into turns (`groupTimeline`) and classifies each call (`actionStatus`). A rejected call shows as a blocked violation only when the stored report contains the matching `ATTEMPTED_<code>`.
+- `episodeEffects` reads the Arena's "what the database shows" block from the committed `mutations` in the trace and the blocked calls. It never parses the agent's message.
+- `Benchmark.tsx` renders `/api/runs/{id}/report` as received. The browser computes only display details: axis scales, the "code changed since this run" note and the Arena's count of differing records (see [docs/AUDIT.md](docs/AUDIT.md)).
+- `npm test` (vitest) covers the trace helpers, `episodeEffects`, the verdict rail, the criteria panel and the metric cells.

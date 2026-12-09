@@ -55,4 +55,4 @@ The same principles then carry to the other pages: Benchmark becomes a short rep
 ## Libraries
 
 - **shadcn/ui: not adopted.** It brings Tailwind, Radix and a generated component folder for about ten components this app needs. Its conventions are adopted instead: 32 px controls, 6 px radius, outline buttons, faceted filters, icon plus word for status.
-- **lucide-react: adopted** if the chosen direction uses icons for status (check, x, shield, database). It is one dependency, tree-shaken, and replaces hand-drawn glyphs.
+- **lucide-react: not adopted.** The chosen direction ended up needing only two glyphs, ✓ and ✕. Every other status is a word, so an icon package would add a dependency without adding meaning.

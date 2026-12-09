@@ -25,6 +25,7 @@ Each entry has the same fields: status, context, decision, alternatives, consequ
 | D19 | UI labels a blocked violation only when the evaluator did | Accepted |
 | D20 | Token counts reported, not compared | Accepted |
 | D21 | Model set for the primary run | Accepted |
+| D22 | The Arena is a trace document, led by claim versus database | Accepted |
 
 ---
 
@@ -193,3 +194,11 @@ Each entry has the same fields: status, context, decision, alternatives, consequ
 - **Alternatives.** Pulling more models (disk-limited); `ministral-3:3b`, pulled and removed after Ollama 0.40.21 failed to load its projector ("wrong number of tensors"). Its two failed CLI episodes stay in the store.
 - **Consequences.** Advertised tool support turned out not to mean usable tool calling (`llama3.2:3b`, see MODEL_SELECTION.md).
 - **Evidence.** Run `slm-10x` config; results pending its completion.
+
+### D22. The Arena is a trace document, led by claim versus database
+
+- **Context.** The first UI used three columns: setup, a card per trace step, and evaluation tabs. Reviewers had to read every card to learn what happened, and the verdict competed with the setup panel for attention. The product's one question, whether the agent did what it said, was answered nowhere on screen in one place.
+- **Decision.** The Arena opens with the agent's final message next to what the database recorded: refunds created, attempts blocked, ticket status. Below that is one compact row per tool call, with committed changes indented underneath. The verdict and four checks sit in a narrow rail. The database diff, all criteria and the score open in a side panel.
+- **Alternatives.** Three directions were mocked against the same real episode (`docs/design/`): a reading-order trace document; a Sentry-style waterfall with a detail pane; and a database-first ledger. The waterfall suits deep investigation but hides the claim-versus-state contrast and fails on phones. The ledger shows outcomes well but makes the sequence of actions secondary. The chosen layout is the document, with the ledger's comparison as its headline.
+- **Consequences.** The "database shows" block is derived in the browser from the trace's committed mutations (`episodeEffects` in `web/src/lib.ts`), not from a new API field, so it adds no backend change. Raw JSON and per-criterion detail are one click deeper than before.
+- **Evidence.** `docs/design/RESEARCH.md` and its three mockups; `ui.test.tsx` tests for `episodeEffects` and the verdict rail; screenshots in `docs/screenshots/`.
