@@ -21,7 +21,7 @@ Playbook steps that need no extra agents still apply: name the data shape first,
 - `node scripts/screenshot.mjs <url> <out.png> <width> [height]`: screenshot at a true viewport width, with an overflow report. Used for every UI check; plain headless Chrome clamps to 500 px.
 - `scripts/check_run.py <run-id>`: read-only reconciliation of API aggregates against raw SQL (needs `serve` running). `python3 scripts/architecture_svg.py` regenerates the README diagram.
 - Generated, never hand-edit: `METRICS.md`, `TASKS.md`, `docs/architecture.svg`.
-- `docs/RESUME_EVIDENCE.md` lists every headline number with its source. When a test count, run result or code fact changes, update it and the README together.
+- `docs/RESUME_METRICS.md` lists every headline number with its source. When a test count, run result or code fact changes, update it and the README together.
 
 ## Commands
 - Backend checks: `uv run pytest -q && uv run ruff check refundgym tests && uv run mypy`

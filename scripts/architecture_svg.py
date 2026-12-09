@@ -25,8 +25,8 @@ NODES = {
     "runner": (1, 0, "", "Runner", "runner.py · at most 10 turns", False),
     "agent": (2, 0, "2", "Agent", "Ollama model, or a script", False),
     "trace": (0, 1, "6", "Episode trace", "turns · calls · results", False),
-    "env": (1, 1, "4", "Environment.call", "validate → policy → 1 txn", True),
-    "edb": (2, 1, "5", "Episode database", "state + append-only call log", False),
+    "env": (1, 1, "4", "7 tools · Environment.call", "validate → policy → 1 txn", True),
+    "edb": (2, 1, "5", "SQLite, one per episode", "state + append-only call log", False),
     "eval": (1, 2, "7", "Evaluator", "10 criteria · violations", True),
     "bench": (0, 2, "8", "Results + benchmark", "k / n · Wilson 95% · API", False),
 }
