@@ -387,7 +387,8 @@ table { border-collapse: collapse; }
   .split { grid-template-columns: 1fr; height: auto; }
   .split-list { border-right: 0; border-bottom: 1px solid var(--hairline); max-height: 280px; }
   .page, .detail-page { padding: var(--s4); }
-  .ibar, .vbar, .strip-row, .stack-row { grid-template-columns: 110px minmax(120px, 1fr) auto; }
+  .ibar, .strip-row, .stack-row { grid-template-columns: 110px minmax(120px, 1fr) auto; }
+  .vbar { grid-template-columns: 110px 1fr 1fr; }
   .detail { grid-template-columns: 1fr; }
   .config-grid { grid-template-columns: 1fr; }
   .main { overflow: auto; }

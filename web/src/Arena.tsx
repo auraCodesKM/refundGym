@@ -237,8 +237,9 @@ export default function Arena(props: {
                       {t.decision.data.output_tokens != null && ` · ${t.decision.data.prompt_tokens} in / ${t.decision.data.output_tokens} out tokens`}
                     </span>
                   </div>
-                  {t.decision.data.content ? <ModelText text={String(t.decision.data.content)} /> : null}
-                  {t.actions.length === 0 && <div className="muted">Stops calling tools.</div>}
+                  {t.decision.data.content && !(t.actions.length === 0 && t.decision.data.content === tl.final?.data.message)
+                    ? <ModelText text={String(t.decision.data.content)} /> : null}
+                  {t.actions.length === 0 && <div className="muted">Stops calling tools. Its message is shown below.</div>}
                   {t.actions.map((a) => (
                     <ActionRow key={a.call.seq} a={a} report={report} selected={selected === a.call.seq}
                       open={expanded.has(a.call.seq)}
