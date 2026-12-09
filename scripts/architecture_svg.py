@@ -1,155 +1,86 @@
-"""Generate docs/architecture.svg: the episode flow as a sketch-style diagram.
+"""Generate docs/architecture.svg: how one episode flows, in three lanes.
 
-Hand-laid so it stays readable in the README; edit coordinates here and rerun
-`python3 scripts/architecture_svg.py`. Strokes are jittered with a fixed seed, so the
-output is reproducible.
+Coordinates are laid out by hand so the diagram stays readable at README width. Edit them
+here and rerun `python3 scripts/architecture_svg.py`. Colours follow the reader's light or
+dark theme through a media query inside the SVG.
 """
 
-import math
-import random
 from pathlib import Path
+from xml.sax.saxutils import escape
 
-rnd = random.Random(7)
-INK, MUTED, FAINT, ACCENT, PAPER = "#1f2328", "#57606a", "#8c959f", "#4b56c8", "#fbfbf9"
-FONT = '"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif'
-MONO = '"SF Mono",ui-monospace,Menlo,Consolas,monospace'
+W, H = 860, 436
+BW, BH = 196, 58
 
-W, H = 1000, 600
-NW, NH = 236, 64
-COL = [32, 382, 732]
-ROW = [70, 250, 450]
+STYLE = """
+.box{fill:#ffffff;stroke:#d0d7de}.acc{stroke:#4b56c8;stroke-width:1.5}.dash{stroke-dasharray:4 3}
+.t{fill:#1f2328;font:600 13px -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.s{fill:#59636e;font:11px ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.l{fill:#59636e;font:11.5px -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+.lane{fill:#8c959f;font:600 10.5px -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;letter-spacing:.06em}
+.lane,.l{paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round}.rule{stroke:#e5e7eb}.w{fill:none;stroke:#8c959f;stroke-width:1.25}.ah{fill:#8c959f}
+.wa{stroke:#4b56c8}.aha{fill:#4b56c8}
+@media (prefers-color-scheme:dark){.box{fill:#161b22;stroke:#3d444d}.acc{stroke:#8b91f9}
+.t{fill:#e6edf3}.s,.l{fill:#9198a1}.lane{fill:#6e7681}.lane,.l{stroke:#0d1117}.rule{stroke:#262c36}.w{stroke:#6e7681}
+.ah{fill:#6e7681}.wa{stroke:#8b91f9}.aha{fill:#8b91f9}}
+"""
 
-# id: (column, row, step badge, title, subtitle, accent)
-NODES = {
-    "task": (0, 0, "1", "Task + starting state", "tasks.py · fixture, ticket id", False),
-    "runner": (1, 0, "", "Runner", "runner.py · at most 10 turns", False),
-    "agent": (2, 0, "2", "Agent", "Ollama model, or a script", False),
-    "trace": (0, 1, "6", "Episode trace", "turns · calls · results", False),
-    "env": (1, 1, "4", "7 tools · Environment.call", "validate → policy → 1 txn", True),
-    "edb": (2, 1, "5", "SQLite, one per episode", "state + append-only call log", False),
-    "eval": (1, 2, "7", "Evaluator", "10 criteria · violations", True),
-    "bench": (0, 2, "8", "Results + benchmark", "k / n · Wilson 95% · API", False),
-}
-
-
-def j(v: float, a: float = 1.3) -> float:
-    return v + rnd.uniform(-a, a)
-
-
-def esc(s: str) -> str:
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def stroke(x1: float, y1: float, x2: float, y2: float, a: float = 1.2) -> str:
-    """One slightly bowed line, the building block of the sketch look."""
-    mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-    return f"M{j(x1, a):.1f} {j(y1, a):.1f} Q{j(mx, a * 2):.1f} {j(my, a * 2):.1f} {j(x2, a):.1f} {j(y2, a):.1f}"
-
-
-def rough_rect(x: float, y: float, w: float, h: float, color: str, *, fill: str = "", passes: int = 2,
-               dash: str = "", width: float = 1.4) -> str:
-    edges = [(x, y, x + w, y), (x + w, y, x + w, y + h), (x + w, y + h, x, y + h), (x, y + h, x, y)]
-    d = " ".join(stroke(*e) for _ in range(passes) for e in edges)
-    bg = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{fill}"/>' if fill else ""
-    da = f' stroke-dasharray="{dash}"' if dash else ""
-    return f'{bg}<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round"{da}/>'
-
-
-def badge(cx: float, cy: float, n: str, color: str = INK) -> str:
-    return (f'<circle cx="{cx}" cy="{cy}" r="11" fill="{color}"/>'
-            f'<text x="{cx}" y="{cy + 4}" class="n" text-anchor="middle">{n}</text>')
-
-
-def node(k: str) -> str:
-    c, r, n, title, sub, acc = NODES[k]
-    x, y = COL[c], ROW[r]
-    out = rough_rect(x, y, NW, NH, ACCENT if acc else INK, fill="#eef0fb" if acc else "#ffffff")
-    tx = x + 18
-    if n:
-        out += badge(x + 2, y + 2, n, ACCENT if acc else INK)
-    out += f'<text x="{tx}" y="{y + 27}" class="t">{esc(title)}</text>'
-    out += f'<text x="{tx}" y="{y + 47}" class="s">{esc(sub)}</text>'
-    return out
-
-
-def side(k: str, s: str, off: float = 0) -> tuple[float, float]:
-    c, r = NODES[k][:2]
-    x, y = COL[c], ROW[r]
-    return {"r": (x + NW, y + NH / 2 + off), "l": (x, y + NH / 2 + off),
-            "t": (x + NW / 2 + off, y), "b": (x + NW / 2 + off, y + NH)}[s]
-
-
-def arrow(a: tuple[float, float], b: tuple[float, float], label: str = "", *, n: str = "", acc: bool = False,
-          lx: float = 0, ly: float = -9, anchor: str = "middle") -> str:
-    (x1, y1), (x2, y2) = a, b
-    color = ACCENT if acc else MUTED
-    ang = math.atan2(y2 - y1, x2 - x1)
-    head = " ".join(stroke(x2, y2, x2 - 11 * math.cos(ang + s), y2 - 11 * math.sin(ang + s), 0.6)
-                    for s in (0.45, -0.45))
-    out = (f'<path d="{stroke(x1, y1, x2, y2, 0.8)} {head}" fill="none" stroke="{color}" '
-           f'stroke-width="1.5" stroke-linecap="round"/>')
-    if label:
-        tx, ty = (x1 + x2) / 2 + lx, (y1 + y2) / 2 + ly
-        cls = f'e{" a" if acc else ""}'
-        if n:  # badge then text, centred as one group
-            x0 = tx - (22 + len(label) * 6.4) / 2
-            out += badge(x0 + 10, ty - 4, n, color)
-            out += f'<text x="{x0 + 26}" y="{ty}" class="{cls}">{esc(label)}</text>'
-        else:
-            out += f'<text x="{tx}" y="{ty}" class="{cls}" text-anchor="{anchor}">{esc(label)}</text>'
-    return out
-
-
-def region(c0: int, r0: int, c1: int, r1: int, label: str, *, above: bool = True, acc: bool = False) -> str:
-    pad = 16
-    x, y = COL[c0] - pad, ROW[r0] - pad
-    w, h = COL[c1] + NW + pad - x, ROW[r1] + NH + pad - y
-    ly = y - 9 if above else y + h + 18
-    return (rough_rect(x, y, w, h, ACCENT if acc else FAINT, passes=1, dash="5 6", width=1.1)
-            + f'<text x="{x + 4}" y="{ly}" class="r{" a" if acc else ""}">{esc(label)}</text>')
-
-
-parts = [
-    region(2, 0, 2, 0, "model boundary: returns text or {name, arguments}"),
-    region(1, 1, 2, 1, "state boundary: only Environment.call writes the episode database", above=False, acc=True),
-    region(0, 2, 1, 2, "after the episode: pure functions over stored data, no LLM judge", above=False),
-    *[node(k) for k in NODES],
-    arrow(side("task", "r"), side("runner", "l"), "ticket id"),
-    arrow(side("runner", "r", -12), side("agent", "l", -12), "messages"),
-    arrow(side("agent", "l", 12), side("runner", "r", 12), "tool call", n="3", ly=22),
-    arrow(side("runner", "b", -40), side("env", "t", -40), "call", lx=-10, ly=4, anchor="end"),
-    arrow(side("env", "t", 40), side("runner", "b", 40), "result or error", lx=10, ly=4, anchor="start"),
-    arrow(side("env", "r"), side("edb", "l"), "BEGIN…COMMIT", acc=True),
-    arrow((COL[1] + 30, ROW[0] + NH), (COL[0] + NW - 30, ROW[1]), "every turn and call", lx=-4, ly=-6,
-          anchor="end"),
-    arrow(side("trace", "b", -50), side("bench", "t", -50), "stored", lx=-8, ly=4, anchor="end"),
-    arrow(side("trace", "b", 50), (COL[1] + 20, ROW[2]), "tool outcomes", lx=8, ly=-4, anchor="start"),
-    arrow(side("edb", "b", -60), (COL[1] + NW - 10, ROW[2]), "before + after state", lx=14, ly=4,
-          anchor="start"),
-    arrow(side("eval", "l"), side("bench", "r"), "verdict"),
+LANES = [  # (label, y of the rule above the lane)
+    ("EPISODE LOOP · DASHED = MODEL", 0),
+    ("EXECUTION · ONE WRITER", 150),
+    ("AFTER THE EPISODE · NO LLM JUDGE", 300),
 ]
 
-ALT = ("How a RefundGym episode runs. 1: a task supplies a ticket id and a seeded starting database. 2: the runner "
-       "sends messages to the agent, a local model or a script. 3: the agent answers with a tool call. 4: "
-       "Environment.call validates it, applies the refund policy and runs it in one transaction. 5: only that "
-       "function writes the per-episode database and its append-only call log. 6: the runner records every turn, "
-       "call and result. 7: the evaluator grades the before and after state and the tool outcomes. 8: trace and "
-       "verdict are stored together, and the benchmark aggregates them.")
+# id: (x, y, title, subtitle, style)
+BOXES = {
+    "task": (40, 52, "Task fixture", "ticket · seed · expected state", ""),
+    "runner": (310, 52, "Runner", "≤ 10 model turns", ""),
+    "agent": (624, 52, "Agent", "Ollama model or script", "dash"),
+    "trace": (40, 202, "Episode trace", "turns · calls · results", ""),
+    "env": (310, 202, "Environment.call · 7 tools", "validate → policy → 1 txn", "acc"),
+    "db": (624, 202, "Episode SQLite", "state + append-only log", ""),
+    "eval": (310, 352, "Evaluator", "10 criteria · violations", "acc"),
+    "report": (624, 352, "Run report", "k / n · Wilson 95%", ""),
+}
 
-svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" \
-aria-label="{ALT}">
-<style>
- .t{{font:600 15px {FONT};fill:{INK}}}
- .s{{font:12px {MONO};fill:{MUTED}}}
- .e{{font:12px {FONT};fill:{MUTED}}}
- .r{{font:12px {FONT};fill:{FAINT}}}
- .n{{font:700 12px {FONT};fill:#fff}}
- .a{{fill:{ACCENT}}}
-</style>
-<rect width="100%" height="100%" rx="12" fill="{PAPER}"/>
-{chr(10).join(parts)}
-</svg>
-"""
+# (points, label, label x, label y, anchor, accent)
+WIRES = [
+    ([(236, 81), (310, 81)], "ticket id", 273, 74, "middle", False),
+    ([(506, 70), (624, 70)], "prompt + tools", 565, 63, "middle", False),
+    ([(624, 94), (506, 94)], "tool call / reply", 565, 108, "middle", False),
+    ([(390, 110), (390, 202)], "call", 383, 160, "end", False),
+    ([(426, 202), (426, 110)], "ok · rejected · invalid", 433, 160, "start", False),
+    ([(506, 231), (624, 231)], "commit / rollback", 565, 224, "middle", True),
+    ([(330, 110), (330, 128), (138, 128), (138, 202)], "every turn", 234, 121, "middle", False),
+    ([(138, 260), (138, 381), (310, 381)], "tool outcomes", 224, 374, "middle", False),
+    ([(722, 260), (722, 324), (470, 324), (470, 352)], "before + after state", 596, 317, "middle", False),
+    ([(506, 381), (624, 381)], "verdict", 565, 374, "middle", False),
+]
+
+
+def svg() -> str:
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" '
+           'role="img" aria-label="RefundGym architecture">',
+           f"<style>{STYLE}</style>",
+           '<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" '
+           'orient="auto"><path class="ah" d="M0 0L8 4L0 8z"/></marker>'
+           '<marker id="aa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" '
+           'orient="auto"><path class="aha" d="M0 0L8 4L0 8z"/></marker></defs>']
+    for label, y in LANES:
+        if y:
+            out.append(f'<line class="rule" x1="24" y1="{y}" x2="{W - 24}" y2="{y}"/>')
+        out.append(f'<text class="lane" x="40" y="{y + 30}">{escape(label)}</text>')
+    for pts, label, lx, ly, anchor, acc in WIRES:
+        d = " ".join(f"{x},{y}" for x, y in pts)
+        out.append(f'<polyline class="w{" wa" if acc else ""}" points="{d}" '
+                   f'marker-end="url(#{"aa" if acc else "a"})"/>')
+        out.append(f'<text class="l" x="{lx}" y="{ly}" text-anchor="{anchor}">{escape(label)}</text>')
+    for x, y, title, sub, style in BOXES.values():
+        out.append(f'<rect class="box {style}" x="{x}" y="{y}" width="{BW}" height="{BH}" rx="6"/>')
+        out.append(f'<text class="t" x="{x + 14}" y="{y + 24}">{escape(title)}</text>')
+        out.append(f'<text class="s" x="{x + 14}" y="{y + 43}">{escape(sub)}</text>')
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
 
 if __name__ == "__main__":
-    Path(__file__).resolve().parent.parent.joinpath("docs/architecture.svg").write_text(svg)
+    Path(__file__).resolve().parent.parent.joinpath("docs/architecture.svg").write_text(svg())

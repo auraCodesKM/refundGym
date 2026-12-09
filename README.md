@@ -9,6 +9,20 @@
 
 **An agent can say it refunded a customer. RefundGym checks whether it did.**
 
+![Python: 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI: 0.115+](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)
+![Pydantic: v2](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white)
+![SQLite: per episode](https://img.shields.io/badge/SQLite-per%20episode-003B57?logo=sqlite&logoColor=white)
+![Ollama: tool calling](https://img.shields.io/badge/Ollama-tool%20calling-4B5563?logo=ollama&logoColor=white)
+
+![React: 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![TypeScript: strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Vite: 8](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![pytest: 78 tests](https://img.shields.io/badge/pytest-78%20tests-0A9EDC?logo=pytest&logoColor=white)
+![Vitest: 18 tests](https://img.shields.io/badge/Vitest-18%20tests-6E9F18?logo=vitest&logoColor=white)
+![Ruff: lint](https://img.shields.io/badge/Ruff-lint-D7FF64?logo=ruff&logoColor=white)
+![mypy: checked](https://img.shields.io/badge/mypy-checked-2A6DB2)
+
 A stateful customer-support environment for evaluating LLM agents that can call tools. The agent works a ticket through real tools over an isolated database. The environment enforces the refund policy and records every call. A deterministic evaluator grades the database the agent leaves behind.
 
 [Demo](#one-real-episode) · [Architecture](#architecture) · [Benchmark](#benchmark-results) · [Evaluation](EVALUATION.md) · [Tasks](TASKS.md) · [Development](#run-it-locally)
@@ -51,7 +65,7 @@ A grader that read the reply would believe $179.00 went out. A grader that check
 
 ## Architecture
 
-![RefundGym architecture: task and starting state, runner, agent, Environment.call with 7 tools, per-episode SQLite, episode trace, evaluator, results](docs/architecture.svg)
+![RefundGym architecture in three lanes. Episode loop: task fixture, runner, agent. Execution: episode trace, Environment.call with 7 tools, episode SQLite. After the episode: evaluator and run report.](docs/architecture.svg)
 
 1. **A task** names a ticket and seeds a fresh SQLite file: customers, orders, payments, refunds, one support ticket.
 2. **The runner** gives the agent the instruction, the refund policy and seven tool schemas, and allows at most 10 model turns.
