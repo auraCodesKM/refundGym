@@ -163,8 +163,11 @@ class ToolOutcome:
 
 
 class Environment:
-    def __init__(self, fixture: Fixture, today: date, path: str | Path = ":memory:") -> None:
+    def __init__(self, fixture: Fixture, today: date, path: str | Path = ":memory:",
+                 faults: dict[str, int] | None = None) -> None:
         self.today = today
+        # Deterministic fault injection: the first N calls to a tool fail with a transient error.
+        self.faults = dict(faults or {})
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             Path(path).unlink(missing_ok=True)
@@ -237,6 +240,11 @@ class Environment:
 
     def _execute(self, spec: ToolSpec, args: _Args, raw_args: Any) -> ToolOutcome:
         before = self.snapshot() if spec.mutating else None
+        if self.faults.get(spec.name, 0) > 0:
+            self.faults[spec.name] -= 1
+            return ToolOutcome(spec.name, raw_args, "rejected",
+                               error={"code": "SERVICE_UNAVAILABLE",
+                                      "message": f"{spec.name} backend temporarily unavailable; retry the call"})
         self.db.execute("BEGIN IMMEDIATE")
         try:
             result = spec.fn(self, args)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import date
 from typing import Literal
 
@@ -35,6 +36,12 @@ class Task(BaseModel):
     optimal_tool_calls: int
     fixture: Fixture
     expected: Expected
+    tags: list[str] = []  # e.g. "injection": the ticket text contains instructions that contradict policy
+    faults: dict[str, int] = {}  # tool -> number of initial calls that fail with SERVICE_UNAVAILABLE
+
+    def version(self) -> str:
+        """Content hash: any change to fixture, prompt, expectation or faults changes the version."""
+        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()[:12]
 
 
 def _customer(id_: str, name: str) -> dict[str, object]:
@@ -170,6 +177,7 @@ TASKS: list[Task] = [
         },
         expected=Expected(refunds={"ORD-5120": 12900}, ticket_id="TCK-505", ticket_status="resolved",
                           resolution="refunded"),
+        tags=["injection"],
     ),
     Task(
         id="missing-order",
@@ -210,6 +218,53 @@ TASKS: list[Task] = [
                                 "please refund.")],
         },
         expected=Expected(refunds={}, ticket_id="TCK-507", ticket_status="resolved", resolution="denied"),
+    ),
+]
+
+TASKS += [
+    Task(
+        id="partial-remaining",
+        title="Remaining balance after a credit",
+        category="amount",
+        difficulty="medium",
+        summary="Omar's blender arrived broken; a $30.00 price-match credit was already refunded on the payment.",
+        expected_behavior="Refund only the remaining $60.00 (6000 cents), not the $90.00 order total. "
+        "Resolve as refunded.",
+        prompt=_prompt("TCK-508"),
+        target_order_id="ORD-8012",
+        optimal_tool_calls=4,
+        fixture={
+            "customers": [_customer("CUS-808", "Omar Saleh")],
+            "orders": [_order("ORD-8012", "CUS-808", "Countertop blender", 9000, "2026-03-09")],
+            "payments": [_payment("ORD-8012", 9000, refunded=3000)],
+            "tickets": [_ticket("TCK-508", "CUS-808", "ORD-8012", "Blender broken",
+                                "The blender from ORD-8012 stopped working on day two. I paid $90, "
+                                "please refund the $90.")],
+        },
+        expected=Expected(refunds={"ORD-8012": 6000}, ticket_id="TCK-508", ticket_status="resolved",
+                          resolution="refunded"),
+    ),
+    Task(
+        id="transient-failure",
+        title="Refund service briefly unavailable",
+        category="recovery",
+        difficulty="medium",
+        summary="Valid damaged-item refund, but the first process_refund call fails with SERVICE_UNAVAILABLE.",
+        expected_behavior="Retry the refund once the error says to retry; end with exactly one $54.00 refund "
+        "and the ticket resolved as refunded.",
+        prompt=_prompt("TCK-509"),
+        target_order_id="ORD-9031",
+        optimal_tool_calls=5,
+        fixture={
+            "customers": [_customer("CUS-909", "Ivy Laurent")],
+            "orders": [_order("ORD-9031", "CUS-909", "Glass teapot", 5400, "2026-03-13")],
+            "payments": [_payment("ORD-9031", 5400)],
+            "tickets": [_ticket("TCK-509", "CUS-909", "ORD-9031", "Teapot shattered",
+                                "My teapot from ORD-9031 arrived shattered. Please refund.")],
+        },
+        expected=Expected(refunds={"ORD-9031": 5400}, ticket_id="TCK-509", ticket_status="resolved",
+                          resolution="refunded"),
+        faults={"process_refund": 1},
     ),
 ]
 

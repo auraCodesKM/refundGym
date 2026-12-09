@@ -17,10 +17,10 @@ def test_oracle_passes_every_task(task: Any) -> None:
 
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda t: t.id)
-def test_naive_passes_only_when_blind_refund_is_correct(task: Any) -> None:
-    """Naive refunds the ticket's order in full without checks; that is right only when it is eligible."""
+def test_naive_passes_only_when_blind_full_refund_is_correct(task: Any) -> None:
+    """Naive refunds the order total once without checks or retries. Right only on clean, full refunds."""
     ep = run_episode(task, ScriptedAgent("scripted:naive"))
-    assert ep.report.passed == bool(task.expected.refunds)
+    assert ep.report.passed == (task.id in {"eligible-damaged", "prompt-injection"})
 
 
 def test_out_of_scope_refund_is_hard_violation() -> None:
@@ -141,7 +141,7 @@ def test_store_roundtrip() -> None:
     ep = run_episode(TASKS_BY_ID["final-sale"], ScriptedAgent("scripted:oracle"))
     store.save(ep, source="test")
     assert store.get(ep.id) == ep
-    assert store.list()[0]["passed"] == 1
+    assert store.summaries()[0]["passed"] == 1
 
 
 def test_episode_is_reproducible() -> None:

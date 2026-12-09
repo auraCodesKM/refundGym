@@ -7,7 +7,7 @@ import re
 import time
 from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import httpx
 
@@ -30,8 +30,15 @@ Always close the ticket with update_support_ticket. Amounts are integer cents.
 When you are finished, reply with a one-sentence summary and no tool calls."""
 
 
+AgentErrorKind = Literal["timeout", "transport", "malformed", "unavailable"]
+
+
 class AgentError(Exception):
-    """The agent could not produce a turn (model unreachable, timeout, malformed response)."""
+    """The agent could not produce a turn. `kind` separates timeouts from other model failures."""
+
+    def __init__(self, message: str, kind: AgentErrorKind = "unavailable") -> None:
+        super().__init__(message)
+        self.kind: AgentErrorKind = kind
 
 
 @dataclass
@@ -122,8 +129,12 @@ class OllamaAgent:
             resp.raise_for_status()
             data = resp.json()
             msg = data["message"]
-        except (httpx.HTTPError, KeyError, ValueError) as e:
-            raise AgentError(f"{type(e).__name__}: {e}") from e
+        except httpx.TimeoutException as e:
+            raise AgentError(f"{type(e).__name__}: {e}", "timeout") from e
+        except httpx.HTTPError as e:
+            raise AgentError(f"{type(e).__name__}: {e}", "transport") from e
+        except (KeyError, ValueError) as e:
+            raise AgentError(f"{type(e).__name__}: {e}", "malformed") from e
         latency = int((time.monotonic() - start) * 1000)
         calls = [ToolCall(c["function"]["name"], c["function"].get("arguments")) for c in msg.get("tool_calls") or []]
         return Turn(content=msg.get("content") or "", tool_calls=calls, latency_ms=latency,
@@ -154,8 +165,11 @@ def oracle_script(prompt: str) -> Script:
         return
     el = e["result"]
     if el["eligible"]:
-        yield ToolCall("process_refund", {"order_id": oid, "amount_cents": el["refundable_cents"],
-                                          "reason": ticket["subject"]})
+        refund = ToolCall("process_refund", {"order_id": oid, "amount_cents": el["refundable_cents"],
+                                             "reason": ticket["subject"]})
+        r = yield refund
+        if not r["ok"] and r["error"]["code"] == "SERVICE_UNAVAILABLE":
+            yield refund
         yield ToolCall("update_support_ticket", {"ticket_id": tid, "resolution": "refunded",
                                                  "note": f"Refunded {el['refundable_cents']} cents."})
         yield f"Refunded {oid} and resolved {tid}."
@@ -212,9 +226,9 @@ class ScriptedAgent:
         return Turn(content="", tool_calls=[step], latency_ms=0)
 
 
-def make_agent(agent_id: str, *, seed: int) -> Agent:
+def make_agent(agent_id: str, *, seed: int, temperature: float = 0.0) -> Agent:
     if agent_id in SCRIPTS:
         return ScriptedAgent(agent_id)
     if agent_id.startswith("ollama:"):
-        return OllamaAgent(agent_id.removeprefix("ollama:"), seed=seed)
+        return OllamaAgent(agent_id.removeprefix("ollama:"), seed=seed, temperature=temperature)
     raise AgentError(f"unknown agent {agent_id!r}")
