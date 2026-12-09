@@ -37,8 +37,8 @@ export default function App() {
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand-mark" />
-          RefundGym
+          <Mark />
+          <span className="wordmark">Refund<span>Gym</span></span>
         </div>
         <nav className="nav">
           {(['arena', 'tasks', 'benchmark', 'history'] as View[]).map((v) => (
@@ -102,5 +102,18 @@ export default function App() {
         )}
       </main>
     </div>
+  )
+}
+
+/** The mark: an initial state (ring) becoming a verified final state (accent dot) inside the environment's brackets.
+ *  On load, and again on hover, the dot travels from the ring to its place once. See docs/brand. */
+function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 32 32" width="20" height="20" aria-hidden>
+      <path d="M9.5 5H5v22h4.5M22.5 5H27v22h-4.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="11" cy="16" r="2.4" fill="none" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.6" />
+      <path className="mark-link" d="M13.4 16h3.6" stroke="currentColor" strokeOpacity=".55" strokeWidth="1.6" strokeLinecap="round" />
+      <circle className="mark-dot" cx="20.5" cy="16" r="3.3" fill="var(--accent)" />
+    </svg>
   )
 }
