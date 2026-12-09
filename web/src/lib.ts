@@ -67,6 +67,7 @@ export interface HistoryFilter {
   run: string
   agent: string
   outcome: 'all' | 'pass' | 'fail' | 'violation'
+  kind: 'llm' | 'baseline' | 'all'
 }
 
 export function filterEpisodes(rows: EpisodeSummary[], f: HistoryFilter): EpisodeSummary[] {
@@ -76,6 +77,7 @@ export function filterEpisodes(rows: EpisodeSummary[], f: HistoryFilter): Episod
       (!q || r.id.includes(q) || r.task_id.includes(q) || r.agent.toLowerCase().includes(q)) &&
       (!f.run || (r.batch_id ?? `(${r.source})`) === f.run) &&
       (!f.agent || r.agent === f.agent) &&
+      (f.kind === 'all' || (f.kind === 'llm') === (r.is_llm === 1)) &&
       (f.outcome === 'all' ||
         (f.outcome === 'pass' && r.passed === 1) ||
         (f.outcome === 'fail' && r.passed === 0) ||
@@ -104,6 +106,18 @@ export function argSummary(args: unknown): string {
   return Object.entries(args as Record<string, unknown>)
     .map(([k, v]) => `${k} ${typeof v === 'string' && !/\s/.test(v) ? v : JSON.stringify(v)}`)
     .join('  ')
+}
+
+/** Episodes grouped by run. Rows arrive newest first, so runs are ordered by their newest episode. */
+export function groupByRun(rows: EpisodeSummary[]): { run: string; rows: EpisodeSummary[]; passed: number }[] {
+  const groups = new Map<string, { run: string; rows: EpisodeSummary[]; passed: number }>()
+  for (const r of rows) {
+    const run = r.batch_id ?? `(${r.source})`
+    const g = groups.get(run) ?? groups.set(run, { run, rows: [], passed: 0 }).get(run)!
+    g.rows.push(r)
+    g.passed += r.passed
+  }
+  return [...groups.values()]
 }
 
 export interface EpisodeEffects {

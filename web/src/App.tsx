@@ -59,7 +59,11 @@ export default function App() {
       </header>
       <main className="main">
         {loadError ? (
-          <div className="empty">API not reachable: {loadError}. Start it with `uv run refundgym serve`.</div>
+          <div className="empty notice">
+            <p>Can't reach the RefundGym API.</p>
+            <p className="faint">Start it with <code className="mono">uv run refundgym serve</code>, which serves this page and the API together on port 8000, then reload.</p>
+            <p className="faint small mono">{loadError}</p>
+          </div>
         ) : view === 'arena' ? (
           <Arena
             tasks={tasks}

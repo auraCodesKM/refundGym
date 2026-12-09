@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { RateCell, DistCell } from './Benchmark'
 import { fmtValue, pct } from './format'
 import { CriteriaDetail, VerdictRail } from './Inspector'
-import { actionStatus, argSummary, verdictWhy, episodeEffects, failSummary, filterEpisodes, groupTimeline } from './lib'
+import { actionStatus, argSummary, verdictWhy, episodeEffects, failSummary, filterEpisodes, groupByRun, groupTimeline } from './lib'
 import type { EpisodeEvent, EpisodeSummary, Report } from './types'
 
 const ev = (seq: number, type: EpisodeEvent['type'], data: Record<string, unknown>, step = 1): EpisodeEvent =>
@@ -71,8 +71,8 @@ describe('filterEpisodes', () => {
   const row = (id: string, o: Partial<EpisodeSummary>): EpisodeSummary =>
     ({ id, created_at: '', task_id: 'final-sale', agent: 'ollama:qwen3.5:4b', is_llm: 1, source: 'bench', batch_id: 'r1',
       status: 'finished', passed: 1, score: 1, violations: 0, tool_calls: 3, invalid_calls: 0, steps: 3, duration_ms: 1, ...o }) as EpisodeSummary
-  const rows = [row('a1', {}), row('b2', { passed: 0, violations: 1, batch_id: null, source: 'cli' }), row('c3', { agent: 'scripted:oracle' })]
-  const all = { q: '', run: '', agent: '', outcome: 'all' as const }
+  const rows = [row('a1', {}), row('b2', { passed: 0, violations: 1, batch_id: null, source: 'cli' }), row('c3', { agent: 'scripted:oracle', is_llm: 0 })]
+  const all = { q: '', run: '', agent: '', outcome: 'all' as const, kind: 'all' as const }
   it('applies each filter', () => {
     expect(filterEpisodes(rows, all).length).toBe(3)
     expect(filterEpisodes(rows, { ...all, outcome: 'violation' }).map((r) => r.id)).toEqual(['b2'])
@@ -80,6 +80,11 @@ describe('filterEpisodes', () => {
     expect(filterEpisodes(rows, { ...all, run: '(cli)' }).map((r) => r.id)).toEqual(['b2'])
     expect(filterEpisodes(rows, { ...all, q: 'ORACLE' }).map((r) => r.id)).toEqual(['c3'])
     expect(filterEpisodes(rows, { ...all, agent: 'ollama:qwen3.5:4b', outcome: 'pass' }).map((r) => r.id)).toEqual(['a1'])
+    expect(filterEpisodes(rows, { ...all, kind: 'llm' }).map((r) => r.id)).toEqual(['a1', 'b2'])
+    expect(filterEpisodes(rows, { ...all, kind: 'baseline' }).map((r) => r.id)).toEqual(['c3'])
+  })
+  it('groups by run and counts passes', () => {
+    expect(groupByRun(rows).map((g) => [g.run, g.rows.length, g.passed])).toEqual([['r1', 2, 2], ['(cli)', 1, 0]])
   })
 })
 

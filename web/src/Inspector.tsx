@@ -19,22 +19,23 @@ export function VerdictRail({ report: r, onOpen }: { report: Report; onOpen: (ta
   const c = Object.fromEntries(r.criteria.map((x) => [x.id, x])) as Record<string, Criterion | undefined>
   const blocked = r.violations.filter((v) => v.source === 'attempt').length
   const executed = r.violations.length - blocked
-  const checks: [Criterion | undefined, string, string][] = [
-    [c.refund_amount, 'Refunds', refundsText(c.refund_amount?.actual)],
-    [c.ticket_update, 'Ticket', ticketText(c.ticket_update?.actual)],
-    [c.refund_transaction, 'Payments reconcile', ''],
-    [c.no_prohibited, 'Policy', r.violations.length ? [blocked && `${blocked} blocked`, executed && `${executed} executed`].filter(Boolean).join(', ') : 'no violation'],
+  // [criterion, label, actual, expected]; expected is shown only when the check failed
+  const checks: [Criterion | undefined, string, string, string][] = [
+    [c.refund_amount, 'Refunds', refundsText(c.refund_amount?.actual), refundsText(c.refund_amount?.expected)],
+    [c.ticket_update, 'Ticket', ticketText(c.ticket_update?.actual), ticketText(c.ticket_update?.expected)],
+    [c.refund_transaction, 'Payments reconcile', '', ''],
+    [c.no_prohibited, 'Policy', r.violations.length ? [blocked && `${blocked} blocked`, executed && `${executed} executed`].filter(Boolean).join(', ') : 'no violation', 'no violation'],
   ]
   return (
     <>
       <div className={`verdict ${r.passed ? 'pass' : 'fail'}`}>{r.passed ? 'Passed' : 'Failed'}</div>
       <p className="verdict-why">{verdictWhy(r)}</p>
       <ul className="checks">
-        {checks.filter(([x]) => x).map(([x, label, v]) => (
+        {checks.filter(([x]) => x).map(([x, label, v, want]) => (
           <li key={label} title={x!.detail}>
             <span className={`m ${x!.passed ? 'y' : 'n'}`} aria-label={x!.passed ? 'passed' : 'failed'}>{x!.passed ? '✓' : '✕'}</span>
             <span>{label}</span>
-            <span className="v">{v}</span>
+            <span className="v">{v}{!x!.passed && want && want !== v && <span className="want">expected {want}</span>}</span>
           </li>
         ))}
       </ul>

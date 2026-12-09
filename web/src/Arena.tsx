@@ -3,7 +3,7 @@ import { fmtMs } from './format'
 import { CallDetail, CriteriaDetail, ScoreDetail, StateView, VerdictRail, type PanelTab } from './Inspector'
 import { actionStatus, argSummary, cents, episodeEffects, groupTimeline, shortAgent, type Action } from './lib'
 import { stateAt } from './state'
-import type { AgentInfo, EpisodeEvent, Mutation, Report, Task } from './types'
+import type { AgentInfo, EpisodeEvent, EpisodeSummary, Mutation, Report, Task } from './types'
 
 // Fastest model among the strongest small models in the benchmark (MODEL_SELECTION.md).
 const DEFAULT_AGENT = 'ollama:granite4.1:3b'
@@ -101,7 +101,7 @@ export default function Arena(props: {
         follow(openEpisode, ep.agent)
       })
       .catch((e: unknown) => { setStatus('error'); setError(String(e)) })
-    clearOpenEpisode()
+      .finally(clearOpenEpisode) // until then the Arena shows "Loading episode", not the selected task
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openEpisode])
 
@@ -173,9 +173,9 @@ export default function Arena(props: {
         <button className="btn primary" disabled={!task || !agent || status === 'running'} onClick={run}>
           {status === 'running' ? 'Running…' : 'Run'}
         </button>
-        <span className="keys">j k to move · Enter to open · Esc to close</span>
       </div>
 
+      {openEpisode && !showEpisode ? <div className="empty">Loading episode <span className="mono">{openEpisode}</span>…</div> : (
       <div className="arena">
         <header className="ep-head">
           {task && (
@@ -203,6 +203,7 @@ export default function Arena(props: {
                 : `${agent?.label ?? 'A scripted baseline'}, a script and not an LLM, through the same tools and evaluator.`}</dd>
             </dl>
           )}
+          {!showEpisode && task && status !== 'running' && <StoredEpisodes taskId={task.id} onOpen={(id, a) => { setAgentId(a); follow(id, a) }} />}
 
           {showEpisode && (
             <div className="claim">
@@ -231,6 +232,10 @@ export default function Arena(props: {
 
           {showEpisode && (
             <div className="trace">
+              <div className="trace-head">
+                <span><b>read</b> <b>changed</b> ran · <b className="warn-text">blocked</b> refused, counts as a violation · <b>rejected</b> refused · <b className="bad-text">invalid</b> never ran</span>
+                <span className="keys">j k · Enter · Esc</span>
+              </div>
               {tl.turns.map((t) => (
                 <div key={t.decision.seq} className="turn">
                   <span className="turn-n">{t.step}</span>
@@ -278,6 +283,8 @@ export default function Arena(props: {
           )}
         </aside>
       </div>
+
+      )}
 
       {panel && (
         <>
@@ -366,4 +373,39 @@ function CallRow({ a, report, latency, selected, open, onClick }: {
 const short = (v: unknown) => {
   const s = v === null || v === undefined ? 'null' : typeof v === 'string' ? (/^[\w.-]+$/.test(v) ? v : `“${v}”`) : JSON.stringify(v)
   return s.length > 90 ? s.slice(0, 88) + '…' : s
+}
+
+/** Idle Arena: the newest stored episode of this task for each model, so a real trace is one click away. */
+function StoredEpisodes({ taskId, onOpen }: { taskId: string; onOpen: (id: string, agent: string) => void }) {
+  const [rows, setRows] = useState<EpisodeSummary[] | null>(null)
+  useEffect(() => {
+    let live = true
+    fetch(`/api/episodes?task_id=${encodeURIComponent(taskId)}&limit=2000`)
+      .then((r) => r.json())
+      .then((x: EpisodeSummary[]) => { if (live) setRows(x) })
+      .catch(() => { if (live) setRows([]) })
+    return () => { live = false }
+  }, [taskId])
+  if (!rows) return null
+  const newest = new Map<string, EpisodeSummary>()
+  for (const r of rows) if (r.is_llm && !newest.has(r.agent)) newest.set(r.agent, r) // the API returns newest first
+  if (newest.size === 0) return null
+  return (
+    <section className="stored">
+      <h2>Stored episodes of this task</h2>
+      <p className="faint">The newest episode for each model. Open one to replay its trace and verdict.</p>
+      <ul>
+        {[...newest.values()].sort((a, b) => a.agent.localeCompare(b.agent)).map((r) => (
+          <li key={r.id}>
+            <button className="stored-row" onClick={() => onOpen(r.id, r.agent)}>
+              <span className={`status ${r.passed ? 'pass' : 'fail'}`}>{r.passed ? 'Passed' : 'Failed'}</span>
+              <span className="mono">{shortAgent(r.agent)}</span>
+              <span className="faint">{r.violations ? `${r.violations} violation${r.violations > 1 ? 's' : ''}` : ''}</span>
+              <span className="faint mono">{r.batch_id ?? r.source}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
