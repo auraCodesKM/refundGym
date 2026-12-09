@@ -19,7 +19,7 @@ Playbook steps that need no extra agents still apply: name the data shape first,
 - `tests/`: pytest, no Ollama. `web/src/*.test.tsx`: vitest.
 - `scripts/watch_run.sh [run-id] [seconds]`: read-only live progress and ETA of a benchmark run.
 - `node scripts/screenshot.mjs <url> <out.png> <width> [height]`: screenshot at a true viewport width, with an overflow report. Used for every UI check; plain headless Chrome clamps to 500 px.
-- `scripts/check_run.py <run-id>`: read-only reconciliation of API aggregates against raw SQL (needs `serve` running). `python3 scripts/architecture_svg.py` regenerates the README diagram.
+- `scripts/check_run.py <run-id>`: read-only reconciliation of API aggregates against raw SQL (needs `serve` running). `uv run --with fonttools python scripts/architecture_svg.py` regenerates the README diagram (hand-drawn style, Virgil font under `scripts/fonts/`, SIL OFL).
 - Generated, never hand-edit: `METRICS.md`, `TASKS.md`, `docs/architecture.svg`.
 - `docs/RESUME_METRICS.md` lists every headline number with its source. When a test count, run result or code fact changes, update it and the README together.
 
