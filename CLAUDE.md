@@ -17,7 +17,8 @@ Playbook steps that need no extra agents still apply: name the data shape first,
 - Backend checks: `uv run pytest -q && uv run ruff check refundgym tests && uv run mypy`
 - Frontend checks: `cd web && npm run build && npm run lint`
 - One episode: `uv run refundgym run <task-id> --agent ollama:qwen3:4b-instruct` (or `scripted:oracle`)
-- Benchmark: `uv run refundgym bench <agent…> --repeats 2 --batch <name>`
+- Benchmark: `uv run refundgym bench <agent…>` (full: 10 repeats, temp 0.7; never launch automatically) or `--quick`; resume with `--resume <run-id>`; `uv run refundgym report <run-id>`
+- Suite integrity: `uv run refundgym validate`. Regenerate metric docs: `uv run refundgym metrics-doc > METRICS.md`
 - Serve UI + API on :8000 (after `npm run build`): `uv run refundgym serve`
 - Frontend dev server with proxy to :8000: `cd web && npm run dev`
 
@@ -25,5 +26,6 @@ Playbook steps that need no extra agents still apply: name the data shape first,
 - The evaluator (`refundgym/evaluator.py`) is the source of truth. Never score from the agent's final message, never add an LLM judge that can override it.
 - Agents change state only through `Environment.call`. No other code path writes to an episode database.
 - Never report benchmark numbers that were not produced by `refundgym bench` and stored in `data/refundgym.sqlite`.
+- Every metric shown in the UI needs an entry in `metrics.METRIC_DEFS`; metric logic lives in `metrics.py`; the frontend only formats values and sums counts it receives.
 - Scripted agents are baselines, not LLMs; label them so everywhere.
 - `data/` is generated and gitignored. Never commit databases, model files or `.env`.

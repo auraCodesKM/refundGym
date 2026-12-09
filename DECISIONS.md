@@ -53,3 +53,35 @@ The UI is a dense inspector (trajectory, JSON panes, state diff), not a componen
 ## D10. Models
 
 Installed tool-capable models were benchmarked first. All of them failed the same two tasks, so one challenger (`qwen3.5:9b`, 7.6 GB, size checked before pulling) was downloaded to test whether scale closes that gap. It did on these tasks (13/14, no violations). The UI defaults to `granite4.1:3b`: it ties `qwen3.5:4b` and is about 2.4× faster, which suits a live demo. Details in MODEL_SELECTION.md.
+
+## D11. Metrics are a pure function of stored episodes
+
+**Choice.** `metrics.py` recomputes every benchmark number from stored episode records on request. Nothing is cached or written back.
+**Alternatives.** Aggregate columns written at run time; a metrics table.
+**Why.** One code path, no stale aggregates, and any metric can be recomputed for old runs when a definition changes. At the current scale (hundreds of episodes) recomputing takes milliseconds. Revisit past ~10⁵ episodes.
+
+## D12. Definitions in code generate METRICS.md
+
+**Choice.** `METRIC_DEFS` holds label, definition, formula, source and limitations. The UI reads them over the API, METRICS.md is generated from them, and tests fail if the doc is stale or a reported metric has no definition.
+**Why.** A metric shown without a definition, or a doc that drifts from the code, is exactly what this benchmark is meant to prevent.
+
+## D13. Conservative comparisons, not significance tests
+
+**Choice.** Wilson intervals per rate; "A higher" only when intervals don't overlap.
+**Alternatives.** Fisher's exact / two-proportion z-test; bootstrap; Bayesian.
+**Why.** Repeats aren't independent, so a p-value would claim more precision than the data has. Non-overlap is easy to explain, hard to over-read, and errs toward "no clear difference".
+
+## D14. Full runs at temperature 0.7, quick runs at 0
+
+**Choice.** Full benchmark default: 10 repeats at temperature 0.7, fixed seeds. Quick: 1 repeat at temperature 0.
+**Why.** In `bench-v1` (temperature 0) every 4B-class model's repeats were identical, so 14 "episodes" were really 7, and any interval would be fake precision. Sampling makes repeats measure the model's behaviour distribution. Temperature is recorded with every run, and runs at different temperatures are not pooled.
+
+## D15. Planned items and refused resumes
+
+**Choice.** Every (agent, task, repeat) is written as a pending item before execution. Resuming re-runs only pending items, and is refused if the prompt, evaluator, runner or any task version changed.
+**Why.** Interrupted runs lose nothing. Missing results are visible as pending or harness errors instead of silently shrinking the denominator, and one run never mixes two evaluator versions.
+
+## D16. Scoring kept as is
+
+See the audit in [DESIGN.md](DESIGN.md). The weighted score double-penalises violations and its weights are arbitrary, but no benchmark metric uses it. Changing the evaluator would invalidate re-grade agreement with every stored run for no measurement gain.
+
