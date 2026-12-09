@@ -142,7 +142,7 @@ Known measurement gaps:
 - **Ticket notes are not graded.** A model can close a ticket correctly while writing a false note, as in the episode above.
 - **Small samples.** Intervals are shown but optimistic, because repeats of one task are correlated.
 - **Token counts aren't comparable across models.** Ollama's prompt-eval count excludes cached prompt prefixes.
-- **The UI isn't built for phones.** At 390 px the layout overflows. Other issues found in review are listed in [docs/AUDIT.md](docs/AUDIT.md).
+- **The UI is desktop-first.** It fits a 390 px phone screen, but wide tables scroll sideways. Other issues found in review are listed in [docs/AUDIT.md](docs/AUDIT.md).
 
 Possible next steps, none started: grade ticket notes against the actual refund amounts with a deterministic parser; generate task variants from templates to measure wording sensitivity; add a second domain to test whether the runner and evaluator generalise.
 
