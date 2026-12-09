@@ -169,6 +169,11 @@ def cmd_metrics_doc(_: argparse.Namespace) -> None:
     sys.stdout.write(metrics_markdown())
 
 
+def cmd_tasks_doc(_: argparse.Namespace) -> None:
+    from refundgym.taskdoc import tasks_markdown
+    sys.stdout.write(tasks_markdown())
+
+
 def cmd_serve(a: argparse.Namespace) -> None:
     import uvicorn
     uvicorn.run("refundgym.api:app", host=a.host, port=a.port)
@@ -212,6 +217,7 @@ def main() -> None:
     sub.add_parser("validate", help="check fixtures, grader discrimination, determinism, reset isolation"
                    ).set_defaults(fn=cmd_validate)
     sub.add_parser("metrics-doc", help="print METRICS.md").set_defaults(fn=cmd_metrics_doc)
+    sub.add_parser("tasks-doc", help="print TASKS.md").set_defaults(fn=cmd_tasks_doc)
     s = sub.add_parser("serve", help="serve API and UI")
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8000)

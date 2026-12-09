@@ -1,3 +1,49 @@
+# Design
+
+Two parts: the visual system of the UI, then the measurement design behind every number it shows.
+
+# Visual system
+
+## Source
+
+Neutrals, radii, spacing rhythm and type weights come from Linear's DESIGN.md, read through the getdesign MCP (`get_design` and `export_tokens` for `linear.app`). The layout, components and status semantics are RefundGym's own. All tokens are CSS custom properties in `web/src/index.css`, with no Tailwind and no component library (D9).
+
+## Tokens
+
+| Role | Token | Value | Use |
+|---|---|---|---|
+| Canvas | `--canvas` | `#08090a` | page background |
+| Surfaces | `--surface-1..3` | `#0f1011` `#141516` `#18191a` | raised rows, selected rows, active nav |
+| Hairlines | `--hairline` / `--hairline-strong` | `#23252a` / `#34343a` | separators, control borders |
+| Ink | `--ink` `--ink-muted` `--ink-subtle` `--ink-tertiary` | `#f7f8f8` `#d0d6e0` `#8a8f98` `#62666d` | four text levels, nothing else |
+| Accent | `--accent` / `--accent-hover` | `#5e6ad2` / `#828fff` | primary action, focus, selection, interval whiskers, state diffs |
+| Success | `--ok` | `#27a644` | executed call, PASS, passed episode |
+| Blocked / warning | `--warn` | `#d9a23a` | rejected or blocked call, exploratory badge |
+| Failure | `--bad` | `#e5484d` | FAIL, executed violation, invalid call |
+| Type | `--text-xs..xl` | 11 / 12 / 13 / 15 / 20 px | Inter for UI, JetBrains Mono / SF Mono for ids, tool calls, numbers |
+| Space | `--s1..s6` | 4 / 8 / 12 / 16 / 24 / 32 px | 4 px grid |
+| Radius | `--r-xs..lg` | 4 / 6 / 8 / 12 px | badges 999 px |
+
+## Rules
+
+- **Colour means status.** Green, amber and red appear only on things that succeeded, were blocked, or failed. Accent is for interaction. Everything else is neutral ink on neutral surfaces.
+- **Blocked is amber, executed is red.** A rejected refund the evaluator counts as a violation gets an amber row with a red flag and the label `blocked · violation`. The violation card says `blocked · database unchanged`. Blocked and executed counts are never added into one number.
+- **Verdict first, detail on request.** Each screen opens on the answer (PASS/FAIL and four checks in the Arena; success with intervals on the Benchmark page). Criteria, expected-vs-actual state, the weighted score, raw JSON and configuration sit behind `<details>` disclosures.
+- **Every rate shows k/n.** Rates render as `13/20 65%` with the Wilson interval underneath. An empty denominator renders `n = 0`, never `0%`. A median or p95 the sample can't support renders `n too small`.
+- **Every aggregate opens its episodes.** Bars, heat cells, metric cells and outcome segments open a drawer listing the episodes behind them; each episode opens in the Arena.
+- **Baselines are muted and separate.** Scripted agents are drawn in tertiary ink, under the label "Scripted baselines · not LLMs, not ranked", after a separator in tables.
+- **No decoration.** No gradients, glows, illustrations, emoji or animated filler. The one animation is a pulsing dot while an episode is running.
+- **Keyboard.** In the Arena, `j`/`k` step through calls, `Enter` expands one, `Esc` clears. `Esc` closes the episode drawer.
+
+## Screens
+
+| Screen | Answers | Layout |
+|---|---|---|
+| Arena | What did the agent get, do, and get allowed; why the verdict | setup (280 px) · timeline · evaluation/database tabs (400 px); stacks below 960 px |
+| Benchmark | Which model succeeds, on what, at what cost, with which failures | run facts → 7 numbered sections → all metrics → definitions |
+| Tasks | What each scenario tests and what correct looks like | list · detail with the oracle's reference trajectory, criteria, fixture |
+| History | Find any stored episode | search plus run/model/outcome filters, newest 500 rows |
+
 # Measurement design
 
 How RefundGym turns episodes into benchmark numbers, and why. Metric definitions live in [METRICS.md](METRICS.md), which is generated from code. Scoring rules for a single episode live in [EVALUATION.md](EVALUATION.md).

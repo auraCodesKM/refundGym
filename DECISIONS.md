@@ -85,3 +85,23 @@ Installed tool-capable models were benchmarked first. All of them failed the sam
 
 See the audit in [DESIGN.md](DESIGN.md). The weighted score double-penalises violations and its weights are arbitrary, but no benchmark metric uses it. Changing the evaluator would invalidate re-grade agreement with every stored run for no measurement gain.
 
+
+## D17. Metric definitions as data
+
+`metric_defs.json` instead of Python dicts. The API, the UI and METRICS.md read one list, and adding a metric touches no rendering code. A test fails when a metric the UI shows has no definition.
+
+## D18. Baselines are never ranked
+
+Scripted agents get `kind: "baseline"` in the run report. They are excluded from pairwise comparisons and drawn separately. An oracle at 100% next to models reads like a leaderboard entry. It is a check that the suite is solvable, not a competitor.
+
+## D19. The UI labels a blocked violation only when the evaluator did
+
+A rejected `process_refund` shows `blocked · violation` only when the stored report contains `ATTEMPTED_<code>` for it. Otherwise it shows `rejected`, which covers an expected workflow error such as closing a ticket too early. Executed violations (`OUT_OF_SCOPE_REFUND`, `UNEXPECTED_MUTATION`) are judged from the final state and are not mapped back to a single call. Doing that would mean re-implementing evaluator logic in the frontend.
+
+## D20. Token counts are reported but not compared
+
+Ollama's `prompt_eval_count` leaves out a prompt prefix that is still in its KV cache, and cache reuse differs by model architecture. The metric is labelled "prompt tokens evaluated" and documented as not comparable across models. Output tokens don't have this problem.
+
+## D21. Model set for the primary run
+
+Six installed tool-capable models from 3B to 9B, chosen because their templates expose tools and they fit in 16 GB. `ministral-3:3b` was pulled and removed after Ollama 0.40.21 failed to load its projector ("wrong number of tensors"). Its two failed CLI episodes stay in the store. See MODEL_SELECTION.md.

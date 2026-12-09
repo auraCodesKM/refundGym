@@ -84,6 +84,16 @@ GET /api/runs/{id}/report → metrics.summarize(episodes in run) → Benchmark p
 
 Versions are content hashes of the system prompt and tool schemas, `evaluator.py` and each task definition, plus manual runner and benchmark versions. Batches from before versioned runs are adopted as `legacy` runs when the store opens. Their episodes are not modified.
 
+## Reference and documentation generators
+
+- `refundgym/metric_defs.json` holds every metric's label, definition, formula, source and limitations. The API serves it, the UI renders it, and `refundgym metrics-doc` prints METRICS.md.
+- `refundgym/taskdoc.py` runs the scripted oracle in memory on a task. `GET /api/tasks/{id}/reference` returns its calls, the criteria and the hard-violation codes for the Tasks page. `refundgym tasks-doc` prints TASKS.md from the same function.
+- Tests compare both generated files with the committed ones, so the docs can't drift from the code.
+
+## Frontend
+
+`web/src/lib.ts` folds the flat trace into turns (`groupTimeline`) and classifies each call (`actionStatus`). A rejected call counts as a blocked violation only when the stored evaluator report contains the matching `ATTEMPTED_<code>`, so the UI never decides policy itself. `Benchmark.tsx` renders `/api/runs/{id}/report` values as received. Its one computation is the latency-axis scale. vitest covers these functions and server-side renders of the evaluation panel and metric cells (`npm test`).
+
 ## Live updates
 
 `POST /api/episodes` starts a daemon thread and returns the id. Events are appended to an in-memory list; `GET /api/episodes/{id}/stream` sends them as Server-Sent Events, then `event: done`. After a server restart, the same endpoint replays a stored episode. LLM episodes share one lock, because Ollama on this machine serves one model at a time.

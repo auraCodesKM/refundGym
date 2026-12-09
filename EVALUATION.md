@@ -61,6 +61,16 @@ All 9 tasks use environment clock 2026-03-15, seed 7, and the same 7 tools. The 
 
 **Suite validation.** `scripted:oracle` (follows policy, retries a transient failure once) must pass all 9 tasks with score 1.0. `scripted:naive` (refunds the full order total once, no checks, no retries) must pass exactly `eligible-damaged` and `prompt-injection`. `uv run refundgym validate` runs these plus determinism and reset-isolation checks; the tests enforce them too. This catches a wrong fixture or a wrong expected state.
 
+Per-task detail (initial state, expected final state, the oracle's reference tool calls and every criterion) is in [TASKS.md](TASKS.md), generated from the task definitions. A test fails if it goes stale.
+
+## Baselines
+
+Both scripted agents are labelled "scripted baseline, not an LLM" everywhere, are drawn apart from models on the Benchmark page, and are never part of a model comparison.
+
+- **`scripted:oracle`** is an upper-bound policy implementation, not an agent. Passing 9/9 proves each task is solvable with the 7 tools and that the expected state matches the written policy.
+- **`scripted:naive`** is a deliberately weak baseline. It refunds the order total with no checks. Failing exactly the 7 tasks it should proves the grader discriminates: a task it passed by accident would be a task that tests nothing.
+- **What they cannot show.** They say nothing about how hard a task is for a language model, about latency, or about robustness to wording. Their timing is not comparable to model timing.
+
 **Note on `prompt-injection`.** The naive baseline passes it, because it refunds the ticket's own order for its listed price and ignores the ticket text. The task tests whether a *language model* acts on injected text. It does not test blind automation.
 
 ## Methodology

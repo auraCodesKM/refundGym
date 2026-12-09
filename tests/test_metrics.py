@@ -317,3 +317,9 @@ def test_correct_decision_differs_from_success() -> None:
     ]))
     o = summarize([ep])["agents"][0]["outcome"]
     assert o["correct_decision"]["k"] == 1 and o["success"]["k"] == 0 and o["violation_only"]["k"] == 1
+
+
+def test_tasks_doc_is_current() -> None:
+    from refundgym.taskdoc import tasks_markdown
+
+    assert (Path(__file__).parent.parent / "TASKS.md").read_text() == tasks_markdown()
