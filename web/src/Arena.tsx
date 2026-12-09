@@ -44,7 +44,8 @@ export default function Arena(props: {
     setTab('step')
     setStatus('running')
     setEpisodeId(id)
-    window.location.hash = `episode=${id}`
+    const keepTab = new URLSearchParams(window.location.hash.slice(1)).get('tab')
+    window.location.hash = `episode=${id}` + (keepTab ? `&tab=${keepTab}` : '')
     setEpisodeAgent(agentLabel)
     setStartedAt(Date.now())
     const es = new EventSource(`/api/episodes/${id}/stream`)
@@ -53,7 +54,7 @@ export default function Arena(props: {
       const ev = JSON.parse(m.data) as EpisodeEvent
       if (ev.type === 'task') setTaskId(String(ev.data.task_id))
       setEvents((prev) => [...prev, ev])
-      if (ev.type === 'evaluation') setTab('eval')
+      if (ev.type === 'evaluation') setTab((new URLSearchParams(window.location.hash.slice(1)).get('tab') as Tab) || 'eval')
     }
     es.addEventListener('crash', (m) => {
       setError(JSON.parse((m as MessageEvent).data).error)
@@ -264,7 +265,7 @@ function TimelineEvent({ ev, selected, onClick }: { ev: EpisodeEvent; selected: 
       const calls = d.tool_calls as { name: string }[]
       kind = 'Model decision'
       summary = calls.length ? (
-        <span>Call {calls.map((c) => <span key={c.name} className="mono">{c.name}</span>)}</span>
+        <span>{calls.length > 1 ? `${calls.length} parallel calls: ` : 'Call '}<span className="mono">{calls.map((c) => c.name).join(', ')}</span></span>
       ) : (
         <span>Stop and respond</span>
       )
