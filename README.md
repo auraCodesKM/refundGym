@@ -9,7 +9,7 @@
 
 **An agent can say it refunded a customer. RefundGym checks whether it did.**
 
-A stateful customer-support environment for evaluating tool-using LLM agents. The agent works a ticket through real tools over an isolated database. The environment enforces the refund policy and records every call. A deterministic evaluator grades the database the agent leaves behind.
+A stateful customer-support environment for evaluating LLM agents that can call tools. The agent works a ticket through real tools over an isolated database. The environment enforces the refund policy and records every call. A deterministic evaluator grades the database the agent leaves behind.
 
 [Demo](#one-real-episode) · [Architecture](#architecture) · [Benchmark](#benchmark-results) · [Evaluation](EVALUATION.md) · [Tasks](TASKS.md) · [Development](#run-it-locally)
 
