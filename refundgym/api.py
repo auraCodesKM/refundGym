@@ -6,12 +6,10 @@ import asyncio
 import json
 import threading
 import uuid
-from collections import defaultdict
 from collections.abc import AsyncIterator
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
-from statistics import mean
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -20,7 +18,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from refundgym.agents import SCRIPTS, AgentError, make_agent, ollama_models, ollama_version
-from refundgym.cli import STORE_PATH
+from refundgym.cli import STORE_PATH, current_versions
+from refundgym.integrity import suite_integrity
+from refundgym.metrics import METRIC_DEFS, summarize
 from refundgym.runner import DATA_DIR, DEFAULT_MAX_STEPS, run_episode
 from refundgym.store import Store
 from refundgym.tasks import TASKS, TASKS_BY_ID
@@ -126,8 +126,10 @@ async def stream(eid: str) -> StreamingResponse:
 
 
 @app.get("/api/episodes")
-def episodes(source: str | None = None) -> list[dict[str, Any]]:
-    return store.list(source=source)
+def episodes(source: str | None = None, run_id: str | None = None, agent: str | None = None,
+             task_id: str | None = None, ids: str | None = None) -> list[dict[str, Any]]:
+    id_list = [i for i in ids.split(",") if i] if ids is not None else None
+    return store.summaries(source=source, batch_id=run_id, agent=agent, task_id=task_id, ids=id_list)
 
 
 @app.get("/api/episodes/{eid}")
@@ -138,32 +140,35 @@ def episode(eid: str) -> dict[str, Any]:
     return ep.model_dump(mode="json")
 
 
-@app.get("/api/benchmark")
-def benchmark() -> dict[str, Any]:
-    """Aggregate stored benchmark episodes per agent. Only measured rows; nothing is extrapolated."""
-    rows = store.list(source="bench", limit=100_000)
-    by_agent: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for r in rows:
-        by_agent[r["agent"]].append(r)
-    out = []
-    for agent, rs in sorted(by_agent.items()):
-        per_task: dict[str, list[int]] = defaultdict(list)
-        for r in rs:
-            per_task[r["task_id"]].append(r["passed"])
-        calls = sum(r["tool_calls"] for r in rs)
-        out.append({
-            "agent": agent, "is_llm": bool(rs[0]["is_llm"]), "episodes": len(rs),
-            "batches": sorted({r["batch_id"] for r in rs if r["batch_id"]}),
-            "passed": sum(r["passed"] for r in rs),
-            "mean_score": round(mean(r["score"] for r in rs), 3),
-            "episodes_with_violations": sum(1 for r in rs if r["violations"]),
-            "invalid_call_rate": round(sum(r["invalid_calls"] for r in rs) / calls, 3) if calls else None,
-            "mean_tool_calls": round(calls / len(rs), 2),
-            "mean_duration_s": round(mean(r["duration_ms"] for r in rs) / 1000, 1),
-            "runtime_failures": {s: sum(1 for r in rs if r["status"] == s) for s in ("step_limit", "model_error")},
-            "per_task": {t: {"passed": sum(v), "n": len(v)} for t, v in sorted(per_task.items())},
-        })
-    return {"agents": out, "tasks": [t.id for t in TASKS]}
+@app.get("/api/runs")
+def runs() -> list[dict[str, Any]]:
+    return store.runs()
+
+
+@app.get("/api/runs/{run_id}/report")
+def run_report(run_id: str) -> dict[str, Any]:
+    """All benchmark metrics for one run, computed from its stored episodes. Nothing is cached or estimated."""
+    run = store.run(run_id)
+    if run is None:
+        raise HTTPException(404, "unknown run")
+    items = store.items(run_id)
+    report = summarize(store.episodes_in_run(run_id))
+    report["run"] = {**run, "items": {s: sum(i["status"] == s for i in items)
+                                      for s in ("done", "pending", "harness_error")},
+                     "harness_errors": [i for i in items if i["status"] == "harness_error"],
+                     "planned": len(items)}
+    report["current_versions"] = current_versions()
+    return report
+
+
+@app.get("/api/integrity")
+def integrity() -> list[dict[str, Any]]:
+    return suite_integrity()
+
+
+@app.get("/api/metrics/definitions")
+def definitions() -> list[dict[str, str]]:
+    return METRIC_DEFS
 
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
