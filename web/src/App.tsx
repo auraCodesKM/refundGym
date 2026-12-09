@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Arena from './Arena'
-import { BenchmarkPage, HistoryPage, TasksPage } from './Pages'
+import { BenchmarkPage } from './Benchmark'
+import { HistoryPage, TasksPage } from './Pages'
 import type { AgentInfo, Task } from './types'
 
 type View = 'arena' | 'tasks' | 'benchmark' | 'history'
@@ -81,7 +82,14 @@ export default function App() {
             }}
           />
         ) : view === 'benchmark' ? (
-          <BenchmarkPage tasks={tasks} />
+          <BenchmarkPage
+            tasks={tasks}
+            onOpenEpisode={(id) => {
+              setOpenEpisode(id)
+              setView('arena')
+              window.location.hash = `view=arena&episode=${id}`
+            }}
+          />
         ) : (
           <HistoryPage
             onOpen={(id) => {

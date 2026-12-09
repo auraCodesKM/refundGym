@@ -217,3 +217,13 @@ def test_suite_integrity_all_pass() -> None:
 
 def test_metrics_doc_is_current() -> None:
     assert (Path(__file__).parent.parent / "METRICS.md").read_text() == metrics_markdown()
+
+
+def test_every_reported_metric_has_a_definition() -> None:
+    from refundgym.metrics import METRIC_DEFS
+    eps = [run_episode(t, ScriptedAgent("scripted:oracle")) for t in TASKS_BY_ID.values()]
+    agent = summarize(eps)["agents"][0]
+    reported = {k for sec in ("outcome", "safety", "tools", "reliability", "quality") for k in agent[sec]}
+    defined = {d["id"] for d in METRIC_DEFS}
+    assert reported - defined == set()
+    assert len(defined) == len(METRIC_DEFS)  # ids unique

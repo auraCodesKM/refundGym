@@ -212,3 +212,58 @@ pre.json {
 .cell-pass { font-family: var(--mono); font-size: 12px; }
 .note { padding: 10px 12px; border: 1px solid var(--hairline); border-radius: var(--r-md); background: var(--surface-1); color: var(--ink-subtle); }
 .note b { color: var(--ink-muted); font-weight: 500; }
+
+/* ---------- benchmark */
+.bench { position: relative; height: 100%; }
+.bench-head { display: flex; align-items: center; gap: 12px; }
+.bench-head .select { min-width: 360px; }
+.h2 { font-size: 14px; font-weight: 600; letter-spacing: -0.1px; margin: 0 0 4px; }
+.blurb { margin: 0 0 10px; max-width: 860px; font-size: 12.5px; }
+.run-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 12px 14px; font-size: 12.5px; }
+.note.flush { margin: 0 14px 12px; }
+.warn-text { color: var(--warn); font-weight: 500; }
+.bad-text { color: var(--bad); font-weight: 500; }
+.th-sub { font-size: 11px; font-weight: 400; margin-top: 2px; }
+.formula { font-family: var(--mono); font-size: 10.5px; margin-top: 2px; }
+.metrics td:first-child { max-width: 340px; }
+.cell { display: inline-grid; grid-template-columns: auto auto; column-gap: 8px; justify-items: end; background: none; border: 1px solid transparent; border-radius: var(--r-sm); padding: 2px 6px; color: inherit; font: inherit; cursor: pointer; }
+.cell:hover { border-color: var(--hairline-strong); background: var(--surface-2); }
+.cell.static { cursor: default; grid-template-columns: auto; }
+.cell.static:hover { border-color: transparent; background: none; }
+.cell .kn { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.cell .p { font-family: var(--mono); font-size: 12px; color: var(--ink-subtle); }
+.cell .ci { grid-column: 1 / -1; font-family: var(--mono); font-size: 10.5px; color: var(--ink-tertiary); }
+.ci-chart .gridline { stroke: var(--hairline); }
+.ci-chart .axis { fill: var(--ink-tertiary); font-size: 10.5px; font-family: var(--mono); }
+.ci-chart .lbl { fill: var(--ink-muted); font-size: 12px; font-family: var(--mono); }
+.ci-chart .val { fill: var(--ink-subtle); font-size: 11.5px; font-family: var(--mono); }
+.ci-chart .whisker { stroke: var(--ink-subtle); stroke-width: 1.5; }
+.ci-chart .pt { fill: var(--accent-hover); }
+.ci-chart .pt.base { fill: var(--ink-tertiary); }
+.ci-chart .hit { fill: transparent; }
+.ci-chart .ci-row { cursor: pointer; }
+.ci-chart .ci-row:hover .hit { fill: var(--surface-1); }
+.heat { font-family: var(--mono); font-size: 12px; border: 0; border-radius: var(--r-xs); padding: 3px 8px; cursor: pointer; min-width: 52px; }
+.heat.ok { background: var(--ok-bg); color: var(--ok); }
+.heat.warn { background: var(--warn-bg); color: var(--warn); }
+.heat.bad { background: var(--bad-bg); color: var(--bad); }
+.heat:hover { outline: 1px solid var(--hairline-strong); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-subtle); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
+.sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.stack-rows { display: flex; flex-direction: column; gap: 6px; }
+.stack-row { display: grid; grid-template-columns: 190px 1fr 60px; gap: 12px; align-items: center; }
+.stack { display: flex; height: 18px; border-radius: var(--r-xs); overflow: hidden; background: var(--surface-2); }
+.stack i { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: #fff; display: flex; align-items: center; justify-content: center; min-width: 14px; }
+.o-success { background: var(--ok); }
+.o-incorrect_action { background: var(--bad); }
+.o-omission { background: var(--warn); }
+.o-violation_only { background: #b26fd6; }
+.o-other { background: var(--ink-tertiary); }
+.defs summary { cursor: pointer; padding: 4px 0; }
+.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 460px; background: var(--canvas); border-left: 1px solid var(--hairline-strong); display: flex; flex-direction: column; box-shadow: -12px 0 32px rgba(0, 0, 0, 0.35); z-index: 5; }
+.drawer-list { overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.drawer-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r-sm); background: none; border: 1px solid transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; opacity: 0.55; }
+.drawer-item.hl { opacity: 1; }
+.drawer-item:hover { background: var(--surface-2); opacity: 1; }
+.drawer-item .right { margin-left: auto; }

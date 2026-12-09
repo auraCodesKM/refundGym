@@ -90,17 +90,46 @@ export interface EpisodeSummary {
   duration_ms: number
 }
 
-export interface BenchAgent {
+export interface Rate { k: number; n: number; p: number | null; lo: number | null; hi: number | null; ids: string[] }
+export interface Dist { n: number; mean: number | null; median: number | null; p95: number | null }
+export type Metric = Rate | Dist | number | null
+
+export interface AgentReport {
   agent: string
-  is_llm: boolean
   episodes: number
-  batches: string[]
-  passed: number
-  mean_score: number
-  episodes_with_violations: number
-  invalid_call_rate: number | null
-  mean_tool_calls: number
-  mean_duration_s: number
-  runtime_failures: Record<string, number>
-  per_task: Record<string, { passed: number; n: number }>
+  exploratory: boolean
+  min_repeats_per_task: number
+  outcome: Record<string, Metric>
+  safety: Record<string, Metric>
+  tools: Record<string, Metric>
+  reliability: Record<string, Metric>
+  quality: Record<string, Metric | string[]>
+  by_task: Record<string, Rate>
+  by_category: Record<string, Rate>
+  outcomes_by_task: Record<string, Record<string, number>>
 }
+
+export type Verdict = 'a_better' | 'b_better' | 'no_clear_difference' | 'insufficient_data'
+
+export interface RunInfo {
+  id: string
+  created_at: string
+  legacy: boolean
+  config: Record<string, unknown> & {
+    agents?: string[]; tasks?: string[]; repeats?: number; temperature?: number | number[]; mode?: string
+    max_steps?: number; note?: string; ollama_version?: string | null; models?: Record<string, string | null>
+    versions?: { benchmark: string; prompt: string; evaluator: string; runner: string; tasks: Record<string, string> }
+  }
+  items: Record<string, number>
+}
+
+export interface RunReport {
+  agents: AgentReport[]
+  comparisons: { a: string; b: string; shared_tasks: string[]; overall: Verdict; by_task: Record<string, Verdict> }[]
+  unknown_tasks: string[]
+  run: RunInfo & { planned: number; harness_errors: { agent: string; task_id: string; rep: number; error: string }[] }
+  current_versions: NonNullable<RunInfo['config']['versions']>
+}
+
+export interface MetricDef { id: string; group: string; label: string; definition: string; formula: string; source: string; limitations: string }
+export interface IntegrityCheck { id: string; label: string; passed: boolean; detail: string }
