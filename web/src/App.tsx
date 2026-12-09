@@ -1,0 +1,95 @@
+import { useEffect, useState } from 'react'
+import Arena from './Arena'
+import { BenchmarkPage, HistoryPage, TasksPage } from './Pages'
+import type { AgentInfo, Task } from './types'
+
+type View = 'arena' | 'tasks' | 'benchmark' | 'history'
+
+export default function App() {
+  const [view, setView] = useState<View>('arena')
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [agents, setAgents] = useState<AgentInfo[]>([])
+  const [ollama, setOllama] = useState<string | null | undefined>(undefined)
+  const [taskId, setTaskId] = useState<string>('')
+  const [openEpisode, setOpenEpisode] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    Promise.all([
+      fetch('/api/tasks').then((r) => r.json() as Promise<Task[]>),
+      fetch('/api/agents').then((r) => r.json() as Promise<AgentInfo[]>),
+      fetch('/api/meta').then((r) => r.json() as Promise<{ ollama_version: string | null }>),
+    ])
+      .then(([t, a, m]) => {
+        setTasks(t)
+        setAgents(a)
+        setOllama(m.ollama_version)
+        setTaskId((cur) => cur || t[0]?.id || '')
+      })
+      .catch((e: unknown) => setLoadError(String(e)))
+  }, [])
+
+  const llmCount = agents.filter((a) => a.is_llm).length
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark" />
+          RefundGym
+        </div>
+        <nav className="nav">
+          {(['arena', 'tasks', 'benchmark', 'history'] as View[]).map((v) => (
+            <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>
+              {v[0].toUpperCase() + v.slice(1)}
+            </button>
+          ))}
+        </nav>
+        <div className="right">
+          {ollama === undefined ? null : ollama ? (
+            <span className="badge ok">
+              <span className="dot" />
+              Ollama {ollama} · {llmCount} tool-capable models
+            </span>
+          ) : (
+            <span className="badge warn" title="Only scripted baselines are available. They are not LLMs.">
+              <span className="dot" />
+              Ollama offline · demo mode (scripted baselines only)
+            </span>
+          )}
+        </div>
+      </header>
+      <main className="page">
+        {loadError ? (
+          <div className="empty">API not reachable: {loadError}. Start it with `uv run refundgym serve`.</div>
+        ) : view === 'arena' ? (
+          <Arena
+            tasks={tasks}
+            agents={agents}
+            taskId={taskId}
+            setTaskId={setTaskId}
+            openEpisode={openEpisode}
+            clearOpenEpisode={() => setOpenEpisode(null)}
+          />
+        ) : view === 'tasks' ? (
+          <TasksPage
+            tasks={tasks}
+            onRun={(id) => {
+              setTaskId(id)
+              setView('arena')
+            }}
+          />
+        ) : view === 'benchmark' ? (
+          <BenchmarkPage tasks={tasks} />
+        ) : (
+          <HistoryPage
+            onOpen={(id) => {
+              setOpenEpisode(id)
+              setView('arena')
+            }}
+          />
+        )}
+      </main>
+    </div>
+  )
+}
