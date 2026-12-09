@@ -10,7 +10,7 @@ const isDist = (m: unknown): m is Dist => !!m && typeof m === 'object' && 'media
 const val = (a: AgentReport, s: Section, id: string) => (a[s] as Record<string, Metric>)[id]
 const rateOf = (a: AgentReport, s: Section, id: string) => val(a, s, id) as Rate
 
-interface Drill { title: string; agent: string; task?: string; highlight: string[] }
+interface Drill { title: string; agent: string; task?: string; highlight: string[]; unit?: Rate['unit'] }
 type Open = (d: Drill) => void
 
 const SAFETY = [
@@ -318,7 +318,7 @@ function SafetyTable({ agents, def, open }: { agents: AgentReport[]; def: Record
               {cols.map(([id], i) => (
                 <td key={id} className="num" style={i === 2 ? { borderLeft: '1px solid var(--line)' } : undefined}>
                   <CountCell r={rateOf(a, 'safety', id)}
-                    onOpen={() => open({ title: `${def[id]?.label ?? id} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: rateOf(a, 'safety', id)?.ids ?? [] })} />
+                    onOpen={() => open({ title: `${def[id]?.label ?? id} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: rateOf(a, 'safety', id)?.ids ?? [], unit: rateOf(a, 'safety', id)?.unit })} />
                 </td>
               ))}
             </tr>
@@ -465,7 +465,7 @@ function MetricTable({ agents, section, ids, def, open }: {
                 const m = val(a, section, id)
                 return (
                   <td key={a.agent} className="num">
-                    <MetricCell m={m} id={id} onOpen={() => open({ title: `${def[id]?.label ?? id} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: isRate(m) ? m.ids : [] })} />
+                    <MetricCell m={m} id={id} onOpen={() => open({ title: `${def[id]?.label ?? id} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: isRate(m) ? m.ids : [], unit: isRate(m) ? m.unit : undefined })} />
                   </td>
                 )
               })}
@@ -540,7 +540,8 @@ function EpisodeList({ drill, runId, close, open }: { drill: Drill; runId: strin
         <header className="panel-head">
           <div>
             <div>{drill.title}</div>
-            <div className="faint small">{hl.size} counted · {list?.length ?? '…'} in scope · dimmed rows are in scope but not counted</div>
+            <div className="faint small">{drill.unit === 'calls' ? `${hl.size} episodes contain the counted calls`
+              : drill.unit === 'tasks' ? `${hl.size} episodes belong to the counted tasks` : `${hl.size} counted`} · {list?.length ?? '…'} in scope · dimmed rows are not counted</div>
           </div>
           <button className="close" onClick={close}>Close · Esc</button>
         </header>

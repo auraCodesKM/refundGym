@@ -77,7 +77,7 @@ report (pass/fail, criteria, violations, expected vs actual state)        stored
    │  metrics.episode_facts       pure function of the stored episode and the task (refundgym/metrics.py)
    ▼
 facts (outcome class, safety counts, error classes, timings, record checks)
-   │  metrics.summarize_agent     counts → Rate (k, n, Wilson CI, episode ids) or Dist (n, mean, median, p95)
+   │  metrics.summarize_agent     counts → Rate (k, n, unit, Wilson CI, episode ids) or Dist (n, mean, median, p95)
    ▼
 run report (per agent, per task, pairwise comparisons)                    /api/runs/{id}/report
 ```

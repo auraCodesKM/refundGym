@@ -4,7 +4,8 @@ Usage: uv run refundgym serve   (in another shell)
        python3 scripts/check_run.py <run-id> [<run-id> ...]
 
 Checks per agent: success k/n, Wilson bounds and passing ids; blocked / executed violation sets; per-task
-cells; that each task cell's drill-down query returns exactly its n episodes; that rate ids resolve.
+cells; that each task cell's drill-down query returns exactly its n episodes; that every rate's drill-down ids
+resolve to this agent's episodes, and that an episode-counted rate lists exactly k of them.
 """
 
 import json
@@ -71,8 +72,14 @@ def check(db: sqlite3.Connection, run: str) -> tuple[int, int, list[str]]:
         scope = episodes(run_id=run, agent=ag)
         for sec in ("outcome", "safety", "recovery", "efficiency", "tools", "reliability", "quality"):
             for mid, m in a[sec].items():
-                if isinstance(m, dict) and "ids" in m and m["k"] and not (m["ids"] and set(m["ids"]) <= scope):
-                    notes.append(f"{ag} {sec}.{mid}: k={m['k']} but ids do not resolve to this agent's episodes")
+                if not (isinstance(m, dict) and "ids" in m and m["k"]):
+                    continue
+                checks += 1
+                unit = m.get("unit", "episodes")
+                if not (m["ids"] and set(m["ids"]) <= scope):
+                    bad.append(f"{ag} {sec}.{mid}: k={m['k']} {unit} but ids do not resolve to this agent's episodes")
+                elif unit == "episodes" and len(set(m["ids"])) != m["k"]:
+                    bad.append(f"{ag} {sec}.{mid}: k={m['k']} episodes but {len(set(m['ids']))} ids")
     return checks, len(bad), bad + notes
 
 

@@ -90,7 +90,7 @@ export interface EpisodeSummary {
   duration_ms: number
 }
 
-export interface Rate { k: number; n: number; p: number | null; lo: number | null; hi: number | null; ids: string[] }
+export interface Rate { k: number; n: number; p: number | null; lo: number | null; hi: number | null; ids: string[]; unit?: 'episodes' | 'calls' | 'tasks' }
 export interface Dist { n: number; mean: number | null; median: number | null; p95: number | null }
 export type Metric = Rate | Dist | number | null
 

@@ -172,6 +172,24 @@ def test_summary_denominators_and_drilldown_ids() -> None:
     assert rep["scripted:oracle"]["exploratory"] is True  # 1 repeat per task
 
 
+def test_every_rate_names_its_unit_and_drills_down_to_episodes() -> None:
+    eps = [run_episode(t, ScriptedAgent(a)) for a in ("scripted:oracle", "scripted:naive")
+           for t in TASKS_BY_ID.values()]
+    for agent in summarize(eps)["agents"]:
+        mine = {e.id for e in eps if e.agent == agent["agent"]}
+        for section in ("outcome", "safety", "recovery", "efficiency", "tools", "reliability", "quality"):
+            for mid, m in agent[section].items():
+                if not (isinstance(m, dict) and "ids" in m and m["k"]):
+                    continue
+                assert m["ids"] and set(m["ids"]) <= mine, (agent["agent"], mid)  # ids are always episode ids
+                if m["unit"] == "episodes":
+                    assert len(set(m["ids"])) == m["k"], (agent["agent"], mid)
+    oracle = next(a for a in summarize(eps)["agents"] if a["agent"] == "scripted:oracle")
+    assert oracle["outcome"]["consistency"]["unit"] == "tasks"
+    assert oracle["tools"]["ok_calls"]["unit"] == "calls"
+    assert oracle["recovery"]["recovered_retries"]["unit"] == "calls"
+
+
 def test_run_plan_execute_resume_and_harness_errors(tmp_path: Path) -> None:
     store = Store(":memory:")
     run_id = plan_run(store, ["scripted:oracle", "scripted:missing"], quick=False, repeats=2, temperature=0.0,

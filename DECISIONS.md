@@ -28,6 +28,7 @@ Each entry has the same fields: status, context, decision, alternatives, consequ
 | D22 | The Arena is a trace document, led by claim versus database | Accepted |
 | D23 | A grading gap found by a run is documented, not patched into stored results | Accepted |
 | D24 | History groups episodes by run and shows models by default | Accepted |
+| D25 | Every rate names what it counts | Accepted |
 
 ---
 
@@ -220,4 +221,13 @@ Each entry has the same fields: status, context, decision, alternatives, consequ
 - **Alternatives.** Pagination keeps the flat list but hides whole runs behind page numbers. Defaulting the run filter to the newest run hides that other runs exist.
 - **Consequences.** The group header adds up the rows it received, which the frontend rule allows. Search and the other filters apply before grouping.
 - **Evidence.** `groupByRun` and the kind filter are tested in `web/src/ui.test.tsx`. Screenshots at 1440 and 390 px.
+
+### D25. Every rate names what it counts
+
+- **Context.** Most rates count episodes, but five count tool calls (`ok_calls`, `retries`, `recovered_retries`, `duplicate_reads`, the per-class error rates) and one counts tasks (`consistency`). The drill-down drawer treated every `ids` list as "the episodes in the numerator", so for those rates it highlighted nothing, or task IDs that matched no episode. The audit after `slm-10x` flagged it.
+- **Decision.** `Rate` gains `unit: episodes | calls | tasks`. `ids` is always a list of episode IDs: the counted episodes, the episodes containing the counted calls, or the episodes of the counted tasks. The drawer states which. `check_run.py` turns its notes into checks.
+- **Alternatives.** Dropping drill-down for those rates hides evidence. Converting them to episode rates would change what they measure.
+- **Consequences.** No stored data or evaluator change, so stored runs still resume and re-grade. Run reports gain one field.
+- **Evidence.** `test_every_rate_names_its_unit_and_drills_down_to_episodes` in [`tests/test_metrics.py`](tests/test_metrics.py); `check_run.py slm-10x`: 289 checks, 0 mismatches.
+- **Status.** Accepted.
 

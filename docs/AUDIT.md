@@ -34,10 +34,11 @@ It answers one question: can the numbers and screens in this repository be trust
 
 ## Follow-up after `slm-10x` finished (2026-12-10)
 
-- **Run integrity.** 720 of 720 items done, 0 harness errors, no missing or duplicated episodes. `python3 scripts/check_run.py slm-10x`: 98 checks, 0 mismatches. Its 22 notes are the drill-down issue above (three rate kinds count calls or tasks), still open.
+- **Run integrity.** 720 of 720 items done, 0 harness errors, no missing or duplicated episodes. `python3 scripts/check_run.py slm-10x`: 98 checks, 0 mismatches. Its 22 notes were the drill-down issue above. Fixed after the run, see below.
 - **Loading, empty and error states: now verified.** Captured with [`scripts/screenshot.mjs`](../scripts/screenshot.mjs). It holds the report or episode request open to show the loading state, types into the History search to show the empty state, and loads the built UI from a static server with no API to show the error state. Two problems were found and fixed:
   - A deep link to an episode showed the default task's "Not run yet" brief while the episode loaded. It now says "Loading episode `<id>`…".
   - The API-unreachable message led with a raw JSON parse error. It now leads with the cause and the fix.
 - **Hygiene.** `.env.*` is now in `.gitignore`.
-- **Still open:** the three rate kinds whose drill-down can't list episodes, the crash window between `store.save` and marking the item done, and the browser-side "code changed since this run" note.
+- **Drill-down rate kinds, fixed.** Every rate now carries a `unit` (`episodes`, `calls` or `tasks`) and its `ids` are always episode IDs: for call- and task-counted rates, the episodes that contain the counted calls or belong to the counted tasks. The drawer says which. `check_run.py` now fails, instead of noting, any rate whose IDs don't resolve or whose episode count differs from k: `slm-10x` passes 289 checks with 0 mismatches. Stored episodes were not touched; this is a reporting change only (D25).
+- **Still open:** the crash window between `store.save` and marking the item done, and the browser-side "code changed since this run" note.
 

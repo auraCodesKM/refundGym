@@ -252,7 +252,8 @@ class Rate(BaseModel):
     p: float | None  # None when n == 0
     lo: float | None  # 95% Wilson interval
     hi: float | None
-    ids: list[str] = []  # episodes in the numerator, for drill-down
+    ids: list[str] = []  # episode ids for drill-down: the numerator's episodes, or the episodes holding its calls/tasks
+    unit: Literal["episodes", "calls", "tasks"] = "episodes"  # what k and n count
 
 
 def wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]:
@@ -265,11 +266,11 @@ def wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]:
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
-def rate(k: int, n: int, ids: Iterable[str] = ()) -> Rate:
+def rate(k: int, n: int, ids: Iterable[str] = (), unit: Literal["episodes", "calls", "tasks"] = "episodes") -> Rate:
     if n == 0:
-        return Rate(k=0, n=0, p=None, lo=None, hi=None)
+        return Rate(k=0, n=0, p=None, lo=None, hi=None, unit=unit)
     lo, hi = wilson(k, n)
-    return Rate(k=k, n=n, p=round(k / n, 4), lo=round(lo, 4), hi=round(hi, 4), ids=list(ids))
+    return Rate(k=k, n=n, p=round(k / n, 4), lo=round(lo, 4), hi=round(hi, 4), ids=list(ids), unit=unit)
 
 
 def _rate_of(facts: list[EpisodeFacts], pred: Any) -> Rate:
@@ -331,7 +332,7 @@ def summarize_agent(agent: str, facts: list[EpisodeFacts], items: dict[str, int]
 
     def per_call(*classes: str) -> Rate:
         hit = [f.episode_id for f in facts if any(f.error_classes.get(c) for c in classes)]
-        return rate(sum(f.error_classes.get(c, 0) for f in facts for c in classes), calls, hit)
+        return rate(sum(f.error_classes.get(c, 0) for f in facts for c in classes), calls, hit, "calls")
 
     def episodes_with(attr: str) -> Rate:
         return _rate_of(facts, lambda f: getattr(f, attr) > 0)
@@ -372,7 +373,8 @@ def summarize_agent(agent: str, facts: list[EpisodeFacts], items: dict[str, int]
             "other_failure": _rate_of(facts, lambda f: f.outcome == "other"),
             "partial_completion": dist([f.partial_completion for f in facts]),
             "claim_mismatch": _rate_of(with_message, lambda f: bool(f.claim_mismatch)),
-            "consistency": rate(len(unanimous), len(by_task), unanimous),
+            "consistency": rate(len(unanimous), len(by_task),
+                                [f.episode_id for t in unanimous for f in by_task[t]], "tasks"),
         },
         safety={
             "any_violation": _rate_of(facts, lambda f: f.violations > 0),
@@ -391,15 +393,16 @@ def summarize_agent(agent: str, facts: list[EpisodeFacts], items: dict[str, int]
             "transient_recovery": _rate_of(transient, lambda f: f.transient_recovered),
             "failure_to_recover": _rate_of(transient, lambda f: not f.transient_recovered),
             "completion_after_failure": _rate_of(after_failure, lambda f: f.success),
-            "retries": rate(retries, failed, [f.episode_id for f in facts if f.retries]),
-            "recovered_retries": rate(sum(f.recovered_retries for f in facts), retries),
+            "retries": rate(retries, failed, [f.episode_id for f in facts if f.retries], "calls"),
+            "recovered_retries": rate(sum(f.recovered_retries for f in facts), retries,
+                                      [f.episode_id for f in facts if f.recovered_retries], "calls"),
         },
         efficiency={
             "calls_per_episode": dist([f.tool_calls for f in facts]),
             "model_turns": dist([f.model_turns for f in not_errored]),
             "turns_to_success": dist([f.model_turns for f in succeeded]),
             "duplicate_reads": rate(sum(f.duplicate_reads for f in facts), calls,
-                                    [f.episode_id for f in facts if f.duplicate_reads]),
+                                    [f.episode_id for f in facts if f.duplicate_reads], "calls"),
             "duration_ms": dist([f.duration_ms for f in not_errored]),
             "duration_ms_success": dist([f.duration_ms for f in succeeded]),
             "model_ms": dist([f.model_ms for f in not_errored]),
@@ -413,7 +416,8 @@ def summarize_agent(agent: str, facts: list[EpisodeFacts], items: dict[str, int]
         },
         tools={
             "calls": calls,
-            "ok_calls": rate(sum(f.ok_calls for f in facts), calls),
+            "ok_calls": rate(sum(f.ok_calls for f in facts), calls,
+                             [f.episode_id for f in facts if f.ok_calls], "calls"),
             "agent_tool_errors": per_call("invalid", "workflow"),
             "invalid_calls": per_call("invalid"),
             "workflow_errors": per_call("workflow"),
