@@ -12,3 +12,18 @@ These rules override pstack / poteto-mode playbook steps that spawn extra agents
 
 ## Kept from pstack
 Playbook steps that need no extra agents still apply: name the data shape first, root-cause bug fixes, smallest diff, prove it works against the real artifact, unslop prose.
+
+## Commands
+- Backend checks: `uv run pytest -q && uv run ruff check refundgym tests && uv run mypy`
+- Frontend checks: `cd web && npm run build && npm run lint`
+- One episode: `uv run refundgym run <task-id> --agent ollama:qwen3:4b-instruct` (or `scripted:oracle`)
+- Benchmark: `uv run refundgym bench <agent…> --repeats 2 --batch <name>`
+- Serve UI + API on :8000 (after `npm run build`): `uv run refundgym serve`
+- Frontend dev server with proxy to :8000: `cd web && npm run dev`
+
+## Project rules
+- The evaluator (`refundgym/evaluator.py`) is the source of truth. Never score from the agent's final message, never add an LLM judge that can override it.
+- Agents change state only through `Environment.call`. No other code path writes to an episode database.
+- Never report benchmark numbers that were not produced by `refundgym bench` and stored in `data/refundgym.sqlite`.
+- Scripted agents are baselines, not LLMs; label them so everywhere.
+- `data/` is generated and gitignored. Never commit databases, model files or `.env`.

@@ -149,3 +149,12 @@ def test_episode_is_reproducible() -> None:
     a = run_episode(t, ScriptedAgent("scripted:naive"))
     b = run_episode(t, ScriptedAgent("scripted:naive"))
     assert a.report == b.report and a.final_state == b.final_state
+
+
+def test_demo_mode_when_ollama_unreachable() -> None:
+    from refundgym.agents import OllamaAgent, ollama_models
+
+    dead = "http://127.0.0.1:9"
+    assert ollama_models(dead) == []
+    with pytest.raises(AgentError):
+        OllamaAgent("qwen3:4b-instruct", seed=7, url=dead)
