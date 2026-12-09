@@ -46,6 +46,16 @@ Two things the transcript gets wrong here: the final message claims $179.00 was 
 
 ![Arena showing episode 9d0d5ea2205c: the blocked over-refund in amber, the evaluation panel with one blocked violation](docs/screenshots/arena-evaluation.png)
 
+<details>
+<summary>More screens: Database tab, Benchmark, Tasks, History</summary>
+
+![Arena Database tab: changed fields shown as initial → current](docs/screenshots/arena-state.png)
+![Benchmark page for run-v2-small: success with intervals, violations, task grid](docs/screenshots/benchmark.png)
+![Tasks page: transient-failure scenario, expected state and reference calls](docs/screenshots/tasks.png)
+![History: searchable episode list; rows from slm-10x were still being recorded](docs/screenshots/history.png)
+
+</details>
+
 ## Evidence
 
 **Completed run `run-v2-small`.** 9 tasks × 3 repeats, temperature 0.7, step limit 10, Ollama 0.40.21, Apple M3 / 16 GB. All 108 planned episodes stored, 0 harness errors. Fewer than 5 repeats per task, so the run is labelled **exploratory**. Repeats of one task are correlated, so the intervals are optimistic.
