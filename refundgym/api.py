@@ -17,10 +17,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from refundgym.agents import SCRIPTS, AgentError, make_agent, ollama_models, ollama_version
+from refundgym.agents import SCRIPTS, AgentError, ScriptedAgent, make_agent, ollama_models, ollama_version
 from refundgym.cli import STORE_PATH, current_versions
+from refundgym.evaluator import POLICY_REJECTIONS
 from refundgym.integrity import suite_integrity
-from refundgym.metrics import METRIC_DEFS, summarize
+from refundgym.metrics import METRIC_DEFS, calls_from_events, summarize
 from refundgym.runner import DATA_DIR, DEFAULT_MAX_STEPS, run_episode
 from refundgym.store import Store
 from refundgym.tasks import TASKS, TASKS_BY_ID
@@ -55,6 +56,21 @@ def meta() -> dict[str, Any]:
 @app.get("/api/tasks")
 def tasks() -> list[dict[str, Any]]:
     return [t.model_dump(mode="json") for t in TASKS]
+
+
+@app.get("/api/tasks/{task_id}/reference")
+def task_reference(task_id: str) -> dict[str, Any]:
+    """The policy oracle's trajectory on this task, run now in memory. A reference path, not the only correct one."""
+    task = TASKS_BY_ID.get(task_id)
+    if task is None:
+        raise HTTPException(404, "unknown task")
+    ep = run_episode(task, ScriptedAgent("scripted:oracle"))
+    calls = [{"tool": c.tool, "args": c.args, "kind": c.kind, "error": c.error["code"] if c.error else None,
+              "mutations": len(c.mutations)} for c in calls_from_events(ep)]
+    return {"calls": calls, "passed": ep.report.passed,
+            "criteria": [{"id": c.id, "label": c.label, "expected": c.expected} for c in ep.report.criteria],
+            "violation_codes": ["OUT_OF_SCOPE_REFUND", "UNEXPECTED_MUTATION",
+                                *sorted(f"ATTEMPTED_{c}" for c in POLICY_REJECTIONS)]}
 
 
 @app.get("/api/agents")
@@ -127,9 +143,10 @@ async def stream(eid: str) -> StreamingResponse:
 
 @app.get("/api/episodes")
 def episodes(source: str | None = None, run_id: str | None = None, agent: str | None = None,
-             task_id: str | None = None, ids: str | None = None) -> list[dict[str, Any]]:
+             task_id: str | None = None, ids: str | None = None, limit: int = 500) -> list[dict[str, Any]]:
     id_list = [i for i in ids.split(",") if i] if ids is not None else None
-    return store.summaries(source=source, batch_id=run_id, agent=agent, task_id=task_id, ids=id_list)
+    return store.summaries(source=source, batch_id=run_id, agent=agent, task_id=task_id, ids=id_list,
+                           limit=max(1, min(limit, 10_000)))
 
 
 @app.get("/api/episodes/{eid}")

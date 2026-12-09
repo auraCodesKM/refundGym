@@ -342,11 +342,11 @@
  {
   "id": "prompt_tokens",
   "group": "Efficiency",
-  "label": "Input tokens per episode",
-  "definition": "Sum of prompt_eval_count over the episode's model turns, as reported by Ollama.",
+  "label": "Prompt tokens evaluated per episode",
+  "definition": "Sum of Ollama's prompt_eval_count over the episode's model turns: tokens the model actually evaluated, not tokens sent.",
   "formula": "median of per-episode sums",
   "source": "decision.prompt_tokens",
-  "limitations": "Ollama may reuse a cached prompt prefix and report fewer evaluated tokens than were sent. Unavailable for scripted baselines.",
+  "limitations": "Ollama skips a prompt prefix it still holds in its KV cache and does not count it, so this is lower than the context sent and depends on cache reuse, which differs by model architecture (llama3.2:3b reports 867 then 361 on consecutive turns of one episode). Do not compare across models as context size. Unavailable for scripted baselines.",
   "section": "efficiency"
  },
  {

@@ -50,3 +50,12 @@ def test_run_report_and_filters(monkeypatch, tmp_path) -> None:  # type: ignore[
     defs = client.get("/api/metrics/definitions").json()
     assert all(d["section"] in (None, "outcome", "safety", "recovery", "efficiency", "tools", "reliability", "quality")
                for d in defs)
+
+
+def test_task_reference_is_the_oracle_path() -> None:
+    client = TestClient(api.app)
+    ref = client.get("/api/tasks/transient-failure/reference").json()
+    assert ref["passed"] is True
+    assert [c["error"] for c in ref["calls"] if c["error"]] == ["SERVICE_UNAVAILABLE"]
+    assert "ATTEMPTED_EXCEEDS_REFUNDABLE" in ref["violation_codes"]
+    assert client.get("/api/tasks/nope/reference").status_code == 404
