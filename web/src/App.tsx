@@ -6,12 +6,13 @@ import type { AgentInfo, Task } from './types'
 type View = 'arena' | 'tasks' | 'benchmark' | 'history'
 
 export default function App() {
-  const [view, setView] = useState<View>('arena')
+  const hash = new URLSearchParams(window.location.hash.slice(1))
+  const [view, setView] = useState<View>((hash.get('view') as View) || 'arena')
   const [tasks, setTasks] = useState<Task[]>([])
   const [agents, setAgents] = useState<AgentInfo[]>([])
   const [ollama, setOllama] = useState<string | null | undefined>(undefined)
   const [taskId, setTaskId] = useState<string>('')
-  const [openEpisode, setOpenEpisode] = useState<string | null>(null)
+  const [openEpisode, setOpenEpisode] = useState<string | null>(hash.get('episode'))
   const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export default function App() {
         </div>
         <nav className="nav">
           {(['arena', 'tasks', 'benchmark', 'history'] as View[]).map((v) => (
-            <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>
+            <button key={v} className={view === v ? 'active' : ''} onClick={() => { setView(v); window.location.hash = `view=${v}` }}>
               {v[0].toUpperCase() + v.slice(1)}
             </button>
           ))}

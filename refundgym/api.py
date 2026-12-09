@@ -62,7 +62,8 @@ def agents() -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = [{"id": k, "is_llm": False, "label": k.removeprefix("scripted:"), "detail": d}
                                  for k, (_fn, d) in SCRIPTS.items()]
     out += [{"id": f"ollama:{m['name']}", "is_llm": True, "label": m["name"],
-             "detail": f"{m['parameter_size'] or '?'} params · local Ollama"} for m in ollama_models()]
+             "detail": (f"{m['parameter_size']} params · " if m["parameter_size"] else "") + "local Ollama"}
+            for m in ollama_models()]
     return out
 
 

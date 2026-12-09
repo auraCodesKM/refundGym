@@ -171,30 +171,35 @@ export function ReportView({ report: r }: { report: Report }) {
         </div>
       )}
 
-      {r.failure_reasons.length > 0 && (
+      {r.failure_reasons.some((f) => !f.startsWith('Violation')) && (
         <div className="field">
           <span className="label">Why it failed</span>
-          {r.failure_reasons.map((f, i) => <div key={i} className="muted">· {f}</div>)}
+          {r.failure_reasons.filter((f) => !f.startsWith('Violation')).map((f, i) => <div key={i} className="muted">· {f}</div>)}
         </div>
       )}
 
       <div className="field">
         <span className="label">Expected vs actual final state</span>
-        <table className="compare">
-          <thead><tr><th></th><th>expected</th><th>actual</th></tr></thead>
-          <tbody>
-            {keys.map((k) => {
-              const ok = JSON.stringify(r.expected_state[k]) === JSON.stringify(r.actual_state[k])
-              return (
-                <tr key={k}>
-                  <td style={{ fontFamily: 'var(--font)' }}>{k}</td>
-                  <td>{JSON.stringify(r.expected_state[k])}</td>
-                  <td style={{ color: ok ? 'var(--ok)' : 'var(--bad)' }}>{JSON.stringify(r.actual_state[k])}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        {keys.map((k) => {
+          const ok = JSON.stringify(r.expected_state[k]) === JSON.stringify(r.actual_state[k])
+          return (
+            <div key={k} className="entity">
+              <div className="entity-head">
+                <span className="label">{k}</span>
+                <span className={`badge ${ok ? 'ok' : 'bad'}`}>{ok ? 'match' : 'mismatch'}</span>
+              </div>
+              <table>
+                <tbody>
+                  <tr><td>expected</td><td className="v">{JSON.stringify(r.expected_state[k])}</td></tr>
+                  <tr className={ok ? '' : 'changed'}>
+                    <td>actual</td>
+                    <td className="v" style={{ color: ok ? undefined : 'var(--bad)' }}>{JSON.stringify(r.actual_state[k])}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )
+        })}
       </div>
 
       <div className="field">

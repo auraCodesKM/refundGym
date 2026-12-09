@@ -44,6 +44,7 @@ export default function Arena(props: {
     setTab('step')
     setStatus('running')
     setEpisodeId(id)
+    window.location.hash = `episode=${id}`
     setEpisodeAgent(agentLabel)
     setStartedAt(Date.now())
     const es = new EventSource(`/api/episodes/${id}/stream`)
@@ -88,7 +89,10 @@ export default function Arena(props: {
     if (!openEpisode) return
     fetch(`/api/episodes/${openEpisode}`)
       .then((r) => r.json())
-      .then((ep: { agent: string }) => follow(openEpisode, ep.agent))
+      .then((ep: { agent: string }) => {
+        setAgentId(ep.agent)
+        follow(openEpisode, ep.agent)
+      })
     clearOpenEpisode()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openEpisode])
