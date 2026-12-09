@@ -142,11 +142,17 @@ def cmd_bench(a: argparse.Namespace) -> None:
 
 def cmd_report(a: argparse.Namespace) -> None:
     from refundgym.metrics import summarize
-    rep = summarize(Store(STORE_PATH).episodes_in_run(a.run_id))
-    for ag in rep["agents"]:
+    store = Store(STORE_PATH)
+    run = store.run(a.run_id)
+    if run is None:
+        sys.exit(f"unknown run {a.run_id!r}")
+    rep = summarize(store.episodes_in_run(a.run_id), run_config=run["config"], items=store.items(a.run_id))
+    for ag in sorted(rep["agents"], key=lambda x: x["kind"]):
         s = ag["outcome"]["success"]
         ci = f"[{s['lo']:.0%}–{s['hi']:.0%}]" if s["n"] else ""
-        print(f"{ag['agent']:<28} success {s['k']}/{s['n']} {ci}{'  (exploratory)' if ag['exploratory'] else ''}")
+        kind = "scripted baseline, not an LLM" if ag["kind"] == "baseline" else ""
+        print(f"{ag['agent']:<28} success {s['k']}/{s['n']} {ci}{'  (exploratory)' if ag['exploratory'] else ''}"
+              f"  {kind}")
 
 
 def cmd_validate(_: argparse.Namespace) -> None:

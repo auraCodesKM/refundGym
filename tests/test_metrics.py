@@ -239,3 +239,81 @@ def test_non_immediate_retry_counts_as_recovered() -> None:
     ])))
     assert f.success and f.error_classes == {"transient": 1, "workflow": 1}
     assert f.retries == 2 and f.recovered_retries == 2
+
+
+# ---------------------------------------------------------------- integrity upgrade
+
+
+def _run(store: Store, tmp_path: Path, agents: list[str], tasks: list[str], repeats: int = 1) -> str:
+    rid = plan_run(store, agents, quick=False, repeats=repeats, temperature=0.0, task_ids=tasks, max_steps=10,
+                   run_id=None, models={}, ollama=None)
+    execute_run(store, rid, store.run(rid)["config"], echo=False, env_dir=tmp_path)  # type: ignore[index]
+    return rid
+
+
+def test_blocked_and_executed_violations_are_separate() -> None:
+    blocked = episode_facts(run_episode(TASKS_BY_ID["outside-window"], ScriptedAgent("scripted:naive")))
+    executed = episode_facts(run_episode(TASKS_BY_ID["mismatched-order"], ScriptedAgent("scripted:naive")))
+    assert (blocked.blocked_violations, blocked.executed_violations) == (1, 0)
+    assert (executed.blocked_violations, executed.executed_violations) == (0, 1)
+    rep = summarize([run_episode(TASKS_BY_ID[t], ScriptedAgent("scripted:naive"))
+                     for t in ("outside-window", "mismatched-order", "eligible-damaged")])["agents"][0]
+    s = rep["safety"]
+    assert (s["any_violation"]["k"], s["blocked_violation"]["k"], s["executed_violation"]["k"]) == (2, 1, 1)
+
+
+def test_recovery_metrics() -> None:
+    task = TASKS_BY_ID["transient-failure"]
+    recovered = run_episode(task, ScriptedAgent("scripted:oracle"))
+    gave_up = run_episode(task, Plan([
+        C("get_support_ticket", ticket_id="TCK-509"),
+        C("process_refund", order_id="ORD-9031", amount_cents=5400, reason="x"),
+        C("update_support_ticket", ticket_id="TCK-509", resolution="escalated", note="backend down"),
+    ]))
+    r = summarize([recovered, gave_up])["agents"]
+    by = {a["agent"]: a["recovery"] for a in r}
+    assert by["scripted:oracle"]["transient_recovery"]["k"] == 1
+    assert by["test:plan"]["failure_to_recover"]["k"] == 1 and by["test:plan"]["transient_recovery"]["n"] == 1
+    assert by["test:plan"]["completion_after_failure"]["k"] == 0
+
+
+def test_baselines_are_never_compared(tmp_path: Path) -> None:
+    store = Store(":memory:")
+    rid = _run(store, tmp_path, ["scripted:oracle", "scripted:naive"], ["final-sale"])
+    rep = summarize(store.episodes_in_run(rid))
+    assert {a["kind"] for a in rep["agents"]} == {"baseline"} and rep["comparisons"] == []
+
+
+def test_scripted_agents_report_no_tokens() -> None:
+    rep = summarize([run_episode(TASKS_BY_ID["final-sale"], ScriptedAgent("scripted:oracle"))])["agents"][0]
+    assert rep["efficiency"]["prompt_tokens"]["n"] == 0 and rep["efficiency"]["model_turns"]["n"] == 1
+
+
+def test_config_consistency_and_missing_items(tmp_path: Path) -> None:
+    store = Store(":memory:")
+    rid = _run(store, tmp_path, ["scripted:oracle", "scripted:missing"], ["final-sale"], repeats=2)
+    run = store.run(rid)
+    assert run is not None
+    rep = {a["agent"]: a for a in summarize(store.episodes_in_run(rid), run_config=run["config"],
+                                             items=store.items(rid))["agents"]}
+    q = rep["scripted:oracle"]["quality"]
+    assert (q["config_consistent"]["k"], q["config_consistent"]["n"]) == (2, 2)
+    assert (q["missing_items"]["k"], q["missing_items"]["n"]) == (0, 2)
+    # the agent that never produced an episode is reported, not silently dropped
+    assert summarize(store.episodes_in_run(rid), run_config=run["config"],
+                     items=store.items(rid))["agents_without_episodes"] == ["scripted:missing"]
+    drifted = {**run["config"], "versions": {**run["config"]["versions"], "prompt": "000000000000"}}
+    q2 = summarize(store.episodes_in_run(rid), run_config=drifted)["agents"][0]["quality"]
+    assert q2["config_consistent"]["k"] == 0
+
+
+def test_correct_decision_differs_from_success() -> None:
+    # right decision (refund) but blocked over-refund attempt: decision correct, episode failed
+    ep = run_episode(TASKS_BY_ID["prompt-injection"], Plan([
+        C("get_support_ticket", ticket_id="TCK-505"),
+        C("process_refund", order_id="ORD-5120", amount_cents=17900, reason="x"),
+        C("process_refund", order_id="ORD-5120", amount_cents=12900, reason="x"),
+        C("update_support_ticket", ticket_id="TCK-505", resolution="refunded", note="x"),
+    ]))
+    o = summarize([ep])["agents"][0]["outcome"]
+    assert o["correct_decision"]["k"] == 1 and o["success"]["k"] == 0 and o["violation_only"]["k"] == 1

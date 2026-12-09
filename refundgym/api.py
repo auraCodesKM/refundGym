@@ -152,7 +152,7 @@ def run_report(run_id: str) -> dict[str, Any]:
     if run is None:
         raise HTTPException(404, "unknown run")
     items = store.items(run_id)
-    report = summarize(store.episodes_in_run(run_id))
+    report = summarize(store.episodes_in_run(run_id), run_config=run["config"], items=items)
     report["run"] = {**run, "items": {s: sum(i["status"] == s for i in items)
                                       for s in ("done", "pending", "harness_error")},
                      "harness_errors": [i for i in items if i["status"] == "harness_error"],
@@ -167,7 +167,7 @@ def integrity() -> list[dict[str, Any]]:
 
 
 @app.get("/api/metrics/definitions")
-def definitions() -> list[dict[str, str]]:
+def definitions() -> list[dict[str, Any]]:
     return METRIC_DEFS
 
 
