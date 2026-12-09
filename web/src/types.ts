@@ -94,19 +94,24 @@ export interface Rate { k: number; n: number; p: number | null; lo: number | nul
 export interface Dist { n: number; mean: number | null; median: number | null; p95: number | null }
 export type Metric = Rate | Dist | number | null
 
+export type Section = 'outcome' | 'safety' | 'recovery' | 'efficiency' | 'tools' | 'reliability' | 'quality'
+
 export interface AgentReport {
   agent: string
+  kind: 'llm' | 'baseline'
   episodes: number
   exploratory: boolean
   min_repeats_per_task: number
   outcome: Record<string, Metric>
   safety: Record<string, Metric>
+  recovery: Record<string, Metric>
+  efficiency: Record<string, Metric>
   tools: Record<string, Metric>
   reliability: Record<string, Metric>
-  quality: Record<string, Metric | string[]>
+  quality: Record<string, Metric>
   by_task: Record<string, Rate>
   by_category: Record<string, Rate>
-  outcomes_by_task: Record<string, Record<string, number>>
+  durations: [string, number, boolean][]
 }
 
 export type Verdict = 'a_better' | 'b_better' | 'no_clear_difference' | 'insufficient_data'
@@ -127,9 +132,17 @@ export interface RunReport {
   agents: AgentReport[]
   comparisons: { a: string; b: string; shared_tasks: string[]; overall: Verdict; by_task: Record<string, Verdict> }[]
   unknown_tasks: string[]
+  agents_without_episodes: string[]
   run: RunInfo & { planned: number; harness_errors: { agent: string; task_id: string; rep: number; error: string }[] }
   current_versions: NonNullable<RunInfo['config']['versions']>
 }
 
-export interface MetricDef { id: string; group: string; label: string; definition: string; formula: string; source: string; limitations: string }
+export interface MetricDef { id: string; group: string; section: Section | null; label: string; definition: string; formula: string; source: string; limitations: string }
+
+export interface TaskReference {
+  calls: { tool: string; args: Record<string, unknown>; kind: string; error: string | null; mutations: number }[]
+  passed: boolean
+  criteria: { id: string; label: string; expected: unknown }[]
+  violation_codes: string[]
+}
 export interface IntegrityCheck { id: string; label: string; passed: boolean; detail: string }

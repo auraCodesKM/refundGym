@@ -61,7 +61,7 @@ export default function App() {
           )}
         </div>
       </header>
-      <main className="page">
+      <main className="main">
         {loadError ? (
           <div className="empty">API not reachable: {loadError}. Start it with `uv run refundgym serve`.</div>
         ) : view === 'arena' ? (
@@ -79,6 +79,7 @@ export default function App() {
             onRun={(id) => {
               setTaskId(id)
               setView('arena')
+              window.location.hash = 'view=arena'
             }}
           />
         ) : view === 'benchmark' ? (
@@ -95,6 +96,7 @@ export default function App() {
             onOpen={(id) => {
               setOpenEpisode(id)
               setView('arena')
+              window.location.hash = `episode=${id}`
             }}
           />
         )}
