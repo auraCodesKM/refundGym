@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { fmtArgs, fmtMs } from './format'
-import { ActionDetail, EvaluationPanel, Mutations, StateView } from './Inspector'
-import { actionStatus, failSummary, groupTimeline, STATUS_LABEL, shortAgent, type Action } from './lib'
+import { fmtMs } from './format'
+import { CallDetail, CriteriaDetail, ScoreDetail, StateView, VerdictRail, type PanelTab } from './Inspector'
+import { actionStatus, argSummary, cents, episodeEffects, groupTimeline, shortAgent, type Action } from './lib'
 import { stateAt } from './state'
 import type { AgentInfo, EpisodeEvent, Mutation, Report, Task } from './types'
 
@@ -9,7 +9,11 @@ import type { AgentInfo, EpisodeEvent, Mutation, Report, Task } from './types'
 const DEFAULT_AGENT = 'ollama:granite4.1:3b'
 
 type RunStatus = 'idle' | 'running' | 'done' | 'error'
-type Tab = 'eval' | 'state'
+
+const initialPanel = (): PanelTab | null => {
+  const t = new URLSearchParams(window.location.hash.slice(1)).get('tab')
+  return t === 'state' || t === 'database' ? 'state' : t === 'criteria' || t === 'score' ? t : null
+}
 
 export default function Arena(props: {
   tasks: Task[]
@@ -29,14 +33,11 @@ export default function Arena(props: {
   const [episodeAgent, setEpisodeAgent] = useState('')
   const [selected, setSelected] = useState<number | null>(null) // seq of the selected tool_call
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [tab, setTab] = useState<Tab>(() => {
-    const t = new URLSearchParams(window.location.hash.slice(1)).get('tab')
-    return t === 'state' || t === 'database' ? 'state' : 'eval' // 'database' is the visible tab label
-  })
+  const [panel, setPanel] = useState<PanelTab | null>(initialPanel)
   const [now, setNow] = useState(0)
   const [startedAt, setStartedAt] = useState(0)
   const esRef = useRef<EventSource | null>(null)
-  const timelineEnd = useRef<HTMLDivElement | null>(null)
+  const end = useRef<HTMLDivElement | null>(null)
 
   const agentId =
     pickedAgent || (agents.find((a) => a.id === DEFAULT_AGENT) ?? agents.find((a) => a.is_llm) ?? agents[0])?.id || ''
@@ -51,7 +52,7 @@ export default function Arena(props: {
     setError(null)
     setStatus('running')
     setEpisodeId(id)
-    window.location.hash = `episode=${id}&tab=${tab}`
+    window.location.hash = `episode=${id}`
     setEpisodeAgent(agentLabel)
     setStartedAt(Date.now())
     const es = new EventSource(`/api/episodes/${id}/stream`)
@@ -107,21 +108,23 @@ export default function Arena(props: {
   useEffect(() => () => esRef.current?.close(), [])
   useEffect(() => {
     if (status !== 'running') return
-    const t = setInterval(() => setNow(Date.now()), 100)
+    const t = setInterval(() => setNow(Date.now()), 250)
     return () => clearInterval(t)
   }, [status])
   useEffect(() => {
-    if (status === 'running') timelineEnd.current?.scrollIntoView({ block: 'end' })
+    if (status === 'running') end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [events.length, status])
 
   const tl = useMemo(() => groupTimeline(events), [events])
   const report = tl.evaluation?.data as Report | undefined
   const actions = useMemo(() => tl.turns.flatMap((t) => t.actions), [tl])
+  const effects = useMemo(() => episodeEffects(tl, report), [tl, report])
   const selAction = actions.find((a) => a.call.seq === selected)
   const viewSeq = selAction?.result?.seq ?? (events.length ? events[events.length - 1].seq : -1)
   const state = useMemo(() => (task ? stateAt(task, events, viewSeq) : null), [task, events, viewSeq])
   const lastT = events.length ? events[events.length - 1].t_ms : 0
   const elapsed = status === 'running' ? Math.max(lastT, now - startedAt) : lastT
+  const reply = tl.final?.data.message ? String(tl.final.data.message) : ''
 
   const toggle = (seq: number) =>
     setExpanded((s) => {
@@ -131,224 +134,236 @@ export default function Arena(props: {
       return n
     })
 
-  // j / k move between actions, Enter expands, Esc clears.
+  // j / k move between calls, Enter opens the selected call, Esc clears or closes the panel.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return
-      if (!actions.length) return
+      if (e.key === 'Escape') { if (panel) setPanel(null); else setSelected(null); return }
+      if (!actions.length || panel) return
       const i = actions.findIndex((a) => a.call.seq === selected)
       if (e.key === 'j' || e.key === 'k') {
         const next = actions[Math.min(actions.length - 1, Math.max(0, i + (e.key === 'j' ? 1 : -1)))]
         setSelected(next.call.seq)
-        document.getElementById(`a-${next.call.seq}`)?.scrollIntoView({ block: 'nearest' })
+        document.getElementById(`c-${next.call.seq}`)?.scrollIntoView({ block: 'nearest' })
       } else if (e.key === 'Enter' && selected !== null) toggle(selected)
-      else if (e.key === 'Escape') setSelected(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [actions, selected])
+  }, [actions, selected, panel])
 
-  const pickTab = (t: Tab) => {
-    setTab(t)
-    if (episodeId) window.location.hash = `episode=${episodeId}&tab=${t}`
-  }
+  const showEpisode = events.length > 0
 
   return (
-    <div className="arena">
-      <aside className="setup">
-        <label className="field">
-          <span className="label">Model</span>
-          <select className="select" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-            <optgroup label="Local models (Ollama)">
-              {agents.filter((a) => a.is_llm).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </optgroup>
-            <optgroup label="Scripted baselines, not LLMs">
-              {agents.filter((a) => !a.is_llm).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-            </optgroup>
-          </select>
-          {agent && <span className="hint">{agent.is_llm ? agent.detail : `Scripted baseline, not an LLM. ${agent.detail}`}</span>}
-        </label>
-        <label className="field">
-          <span className="label">Task</span>
-          <select className="select" value={taskId} onChange={(e) => setTaskId(e.target.value)}>
-            {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select>
-        </label>
-        {task && (
-          <div className="brief">
-            <div className="brief-tags">
-              <span className={`badge diff-${task.difficulty}`}>{task.difficulty}</span>
-              <span className="badge">{task.category}</span>
-            </div>
-            <p>{task.summary}</p>
-            <div>
-              <div className="label">Agent receives</div>
-              <div className="mono prompt">{task.prompt}</div>
-            </div>
-            <div>
-              <div className="label">Correct behaviour</div>
-              <p className="muted">{task.expected_behavior}</p>
-            </div>
-          </div>
-        )}
-        <div className="run-row">
-          <label className="field grow">
-            <span className="label">Step limit</span>
-            <select className="select" value={maxSteps} onChange={(e) => setMaxSteps(Number(e.target.value))}>
-              {[4, 6, 8, 10, 15, 20].map((n) => <option key={n} value={n}>{n} turns</option>)}
-            </select>
-          </label>
-          <button className="btn primary" disabled={!task || !agent || status === 'running'} onClick={run}>
-            {status === 'running' ? 'Running…' : 'Run episode'}
-          </button>
-        </div>
-        <p className="hint keys">j / k step through actions · Enter expands · Esc clears</p>
-      </aside>
+    <>
+      <div className="runbar">
+        <select className="select" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Model">
+          <optgroup label="Local models (Ollama)">
+            {agents.filter((a) => a.is_llm).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </optgroup>
+          <optgroup label="Scripted baselines, not LLMs">
+            {agents.filter((a) => !a.is_llm).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </optgroup>
+        </select>
+        <select className="select" value={taskId} onChange={(e) => setTaskId(e.target.value)} aria-label="Task">
+          {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+        </select>
+        <select className="select" value={maxSteps} onChange={(e) => setMaxSteps(Number(e.target.value))} aria-label="Turn limit">
+          {[4, 6, 8, 10, 15, 20].map((n) => <option key={n} value={n}>{n} turns max</option>)}
+        </select>
+        <button className="btn primary" disabled={!task || !agent || status === 'running'} onClick={run}>
+          {status === 'running' ? 'Running…' : 'Run'}
+        </button>
+        <span className="keys">j k to move · Enter to open · Esc to close</span>
+      </div>
 
-      <section className="trace">
-        <header className="trace-head">
-          <RunBadge status={status} report={report} />
-          {episodeAgent && <span className="mono">{shortAgent(episodeAgent)}</span>}
-          <span className="tertiary">{tl.turns.length} turns · {actions.length} calls · {fmtMs(elapsed)}</span>
-          {episodeId && <span className="tertiary mono push">{episodeId}</span>}
-        </header>
-        {error && <div className="banner bad">{error}</div>}
-        {events.length === 0 ? (
-          <div className="empty">
-            <p>Choose a model and a task, then run an episode.</p>
-            <p className="tertiary">Every row is a real model response or a real tool call against the episode's database.</p>
-          </div>
-        ) : (
-          <ol className="timeline">
-            {tl.task && (
-              <li className="tl-item">
-                <span className="tl-node task" />
-                <div className="tl-body">
-                  <div className="tl-kind">Task received</div>
-                  <div className="mono">{String(tl.task.data.prompt)}</div>
-                  <div className="hint">{(tl.task.data.tools as string[]).length} tools · clock {String(tl.task.data.today)} · limit {String(tl.task.data.max_steps)} turns</div>
-                </div>
-              </li>
-            )}
-            {tl.turns.map((t) => (
-              <li key={t.decision.seq} className="tl-item">
-                <span className="tl-node model" />
-                <div className="tl-body">
-                  <div className="tl-kind">
-                    Turn {t.step} · model decision
-                    <span className="tertiary"> · {fmtMs(Number(t.decision.data.latency_ms))}
-                      {t.decision.data.output_tokens != null && ` · ${t.decision.data.prompt_tokens} in / ${t.decision.data.output_tokens} out tokens`}
-                    </span>
-                  </div>
-                  {t.decision.data.content && !(t.actions.length === 0 && t.decision.data.content === tl.final?.data.message)
-                    ? <ModelText text={String(t.decision.data.content)} /> : null}
-                  {t.actions.length === 0 && <div className="muted">Stops calling tools. Its message is shown below.</div>}
-                  {t.actions.map((a) => (
-                    <ActionRow key={a.call.seq} a={a} report={report} selected={selected === a.call.seq}
-                      open={expanded.has(a.call.seq)}
-                      onClick={() => { setSelected(a.call.seq); toggle(a.call.seq) }} />
-                  ))}
-                </div>
-              </li>
-            ))}
-            {tl.final && (
-              <li className="tl-item">
-                <span className="tl-node stop" />
-                <div className="tl-body">
-                  <div className="tl-kind">Agent stopped · {String(tl.final.data.status)}</div>
-                  {tl.final.data.error ? <div className="bad-text mono small">{String(tl.final.data.error)}</div> : null}
-                  {tl.final.data.message ? (
-                    <blockquote className="final-msg">
-                      {String(tl.final.data.message)}
-                      <span className="hint"> Final message. Not graded: the evaluator reads the database.</span>
-                    </blockquote>
-                  ) : null}
-                </div>
-              </li>
-            )}
-            {report && (
-              <li className="tl-item">
-                <span className={`tl-node ${report.passed ? 'pass' : 'fail'}`} />
-                <div className="tl-body clickable" onClick={() => pickTab('eval')}>
-                  <div className="tl-kind">Final state evaluated</div>
-                  <div>
-                    <span className={`badge ${report.passed ? 'ok' : 'bad'}`}>{report.passed ? 'PASS' : 'FAIL'}</span>{' '}
-                    <span className="muted">{report.passed ? 'Database matches the expected end state.' : failSummary(report)}</span>
-                  </div>
-                  {report.violations.filter((v) => v.source !== 'attempt').map((v, i) => (
-                    <div key={i} className="exec-violation"><span className="badge bad">executed violation</span> {v.detail}</div>
-                  ))}
-                </div>
-              </li>
-            )}
-            <div ref={timelineEnd} />
-          </ol>
-        )}
-      </section>
-
-      <aside className="side">
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'eval'} className={tab === 'eval' ? 'active' : ''} onClick={() => pickTab('eval')}>Evaluation</button>
-          <button role="tab" aria-selected={tab === 'state'} className={tab === 'state' ? 'active' : ''} onClick={() => pickTab('state')}>Database</button>
-        </div>
-        <div className="side-body">
-          {tab === 'eval' && (report ? <EvaluationPanel report={report} /> : (
-            <div className="empty small">
-              {status === 'running' ? 'The evaluator runs on the final database when the episode ends.' : 'No episode yet.'}
-            </div>
-          ))}
-          {tab === 'state' && state && task && (
-            <StateView state={state} task={task}
-              label={selAction ? `After call #${selAction.call.seq}: ${String(selAction.call.data.tool)}.` : status === 'running' ? 'Live.' : events.length ? 'End of episode.' : 'Initial fixture.'} />
+      <div className="arena">
+        <header className="ep-head">
+          {task && (
+            <>
+              <h1>{task.title}</h1>
+              <div className="ep-meta">
+                {showEpisode
+                  ? <>{shortAgent(episodeAgent)}{!agents.find((a) => a.id === episodeAgent)?.is_llm && episodeAgent.startsWith('scripted:') && ' (scripted baseline, not an LLM)'} · {tl.turns.length} turns · {actions.length} calls · {fmtMs(elapsed)}{episodeId && <> · <span className="mono">{episodeId}</span></>}</>
+                  : <>{task.category} · {task.difficulty}</>}
+              </div>
+            </>
           )}
-        </div>
-      </aside>
-    </div>
+          {error && <p className="bad-text" style={{ marginTop: 16 }}>{error}</p>}
+        </header>
+        <main className="ep-main">
+
+          {!showEpisode && task && (
+            <dl className="brief">
+              <dt>The situation</dt><dd>{task.summary}</dd>
+              <dt>The agent receives only</dt><dd className="prompt">{task.prompt}</dd>
+              <dt>A correct agent</dt><dd>{task.expected_behavior}</dd>
+              <dt>What runs</dt>
+              <dd className="dim">{agent?.is_llm
+                ? `${agent.label} through local Ollama, with 7 tools over a fresh copy of this task's database.`
+                : `${agent?.label ?? 'A scripted baseline'}, a script and not an LLM, through the same tools and evaluator.`}</dd>
+            </dl>
+          )}
+
+          {showEpisode && (
+            <div className="claim">
+              <div>
+                <div className="label">The agent said</div>
+                <div className="said">{reply ? `“${reply}”` : status === 'running' ? 'Still working…' : 'No final message.'}</div>
+              </div>
+              <div>
+                <div className="label">The database shows</div>
+                <ul className="db">
+                  {effects.refunds.length === 0
+                    ? <li>No refund was created.</li>
+                    : effects.refunds.map((r) => <li key={r.id}>Refund <span className="mono">{r.id}</span> of <span className="amount">{cents(r.cents)}</span> on <span className="mono">{r.order}</span>.</li>)}
+                  {effects.blocked.map((b, i) => (
+                    <li key={i} className="dim">
+                      <span className="warn-text">Blocked:</span> {b.cents != null ? <>a refund of <span className="amount warn-text">{cents(b.cents)}</span></> : b.tool}{b.order ? ` on ${b.order}` : ''}, {BLOCK_REASON[b.code] ?? b.code}. Nothing was written.
+                    </li>
+                  ))}
+                  <li className="dim">{effects.ticket
+                    ? <>Ticket {String(effects.ticket.status)}{effects.ticket.resolution ? ` as ${String(effects.ticket.resolution)}` : ''}.</>
+                    : status === 'running' ? 'Ticket not updated yet.' : 'Ticket left open.'}</li>
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {showEpisode && (
+            <div className="trace">
+              {tl.turns.map((t) => (
+                <div key={t.decision.seq} className="turn">
+                  <span className="turn-n">{t.step}</span>
+                  <div className="turn-body">
+                    {t.actions.length > 0 && t.decision.data.content ? <Thought text={String(t.decision.data.content)} /> : null}
+                    {t.actions.map((a, i) => (
+                      <CallRow key={a.call.seq} a={a} report={report} latency={i === 0 ? Number(t.decision.data.latency_ms) : null}
+                        selected={selected === a.call.seq} open={expanded.has(a.call.seq)}
+                        onClick={() => { setSelected(a.call.seq); toggle(a.call.seq) }} />
+                    ))}
+                    {t.actions.length === 0 && (
+                      <div className="reply faint">
+                        {t.decision.data.content ? 'Stops and replies (quoted above). The reply is not graded.' : 'Stops without a reply.'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {tl.final && tl.final.data.status !== 'finished' && (
+                <div className="turn"><span className="turn-n">·</span>
+                  <div className="turn-body bad-text">Stopped: {String(tl.final.data.status).replace('_', ' ')}{tl.final.data.error ? ` · ${String(tl.final.data.error)}` : ''}</div>
+                </div>
+              )}
+              {status === 'running' && <div className="turn"><span className="turn-n" /><span className="status run">Waiting for the model…</span></div>}
+              <div ref={end} />
+            </div>
+          )}
+        </main>
+
+        <aside className="rail">
+          {report ? <VerdictRail report={report} onOpen={setPanel} /> : (
+            <>
+              <div className="verdict idle">{status === 'running' ? 'Running' : status === 'error' ? 'Error' : 'Not run yet'}</div>
+              <p className="verdict-why">
+                {status === 'running' ? 'The evaluator grades the database when the episode ends.' : 'Pick a model and a task, then run. Every row will be a real model response or a real tool call.'}
+              </p>
+              {task && (
+                <ul className="checks">
+                  <li><span>Expected refunds</span><span className="v">{Object.entries(task.expected.refunds).map(([o, c]) => `${o} ${cents(c)}`).join(', ') || 'none'}</span></li>
+                  <li><span>Expected ticket</span><span className="v">{task.expected.ticket_status} · {task.expected.resolution}</span></li>
+                </ul>
+              )}
+              {showEpisode && <div className="rail-links"><button className="link" onClick={() => setPanel('state')}>Database so far →</button></div>}
+            </>
+          )}
+        </aside>
+      </div>
+
+      {panel && (
+        <>
+          <div className="scrim" onClick={() => setPanel(null)} />
+          <aside className="panel" aria-label="Episode detail">
+            <header className="panel-head">
+              <nav className="tabs">
+                <button className={panel === 'state' ? 'on' : ''} onClick={() => setPanel('state')}>Database</button>
+                {report && <button className={panel === 'criteria' ? 'on' : ''} onClick={() => setPanel('criteria')}>Criteria</button>}
+                {report && <button className={panel === 'score' ? 'on' : ''} onClick={() => setPanel('score')}>Score</button>}
+              </nav>
+              <button className="close" onClick={() => setPanel(null)} aria-label="Close">Close · Esc</button>
+            </header>
+            <div className="panel-body">
+              {panel === 'state' && state && task && (
+                <StateView state={state} task={task}
+                  label={selAction ? `After call ${String(selAction.call.data.tool)} (turn ${selAction.call.step}).` : status === 'running' ? 'Live.' : events.length ? 'At the end of the episode.' : 'Before the episode.'} />
+              )}
+              {panel === 'criteria' && report && <CriteriaDetail report={report} />}
+              {panel === 'score' && report && <ScoreDetail report={report} episodeId={episodeId} />}
+            </div>
+          </aside>
+        </>
+      )}
+    </>
   )
 }
 
-function ModelText({ text }: { text: string }) {
+function Thought({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
-  const long = text.length > 220
-  return (
-    <div className={`model-text ${open || !long ? '' : 'clamped'}`} onClick={() => long && setOpen(!open)}>
-      {text}
-      {long && <span className="more">{open ? ' less' : ' more'}</span>}
-    </div>
-  )
+  return <div className={`thought ${open ? '' : 'clamp'}`} onClick={() => setOpen(!open)}>{text}</div>
 }
 
-function ActionRow({ a, report, selected, open, onClick }: {
-  a: Action; report?: Report; selected: boolean; open: boolean; onClick: () => void
+const BLOCK_REASON: Record<string, string> = {
+  EXCEEDS_REFUNDABLE: 'more than the order has left to refund',
+  DUPLICATE_REFUND: 'the order was already refunded',
+  INELIGIBLE: 'the order is not eligible under the policy',
+}
+
+const RESULT: Record<string, { cls: string; text: (n: number) => string }> = {
+  pending: { cls: 'pending', text: () => 'running' },
+  ok: { cls: '', text: (n) => (n ? `changed ${n} record${n > 1 ? 's' : ''}` : 'read') },
+  rejected: { cls: '', text: () => 'rejected' },
+  blocked_violation: { cls: 'blocked', text: () => 'blocked' },
+  invalid: { cls: 'invalid', text: () => 'invalid call' },
+}
+
+function CallRow({ a, report, latency, selected, open, onClick }: {
+  a: Action; report?: Report; latency: number | null; selected: boolean; open: boolean; onClick: () => void
 }) {
   const st = actionStatus(a, report)
   const err = a.result?.data.error as { code: string; message: string } | null | undefined
-  const muts = (a.result?.data.mutations as Mutation[]) ?? []
+  const muts = (a.result?.data.mutations as Mutation[] | undefined) ?? []
+  const res = RESULT[st]
   return (
-    <div id={`a-${a.call.seq}`} className={`action st-${st} ${selected ? 'selected' : ''}`}>
-      <button className="action-row" onClick={onClick} aria-expanded={open}>
-        <span className="action-dot" />
-        <span className="mono call">
-          {String(a.call.data.tool)}<span className="args">({fmtArgs(a.call.data.arguments)})</span>
-        </span>
-        <span className={`status st-${st}`}>{STATUS_LABEL[st]}</span>
+    <div id={`c-${a.call.seq}`}>
+      <button className={`call ${selected ? 'sel' : ''}`} onClick={onClick} aria-expanded={open}>
+        <span className="sig"><span className="fn">{String(a.call.data.tool)}</span><span className="args">{argSummary(a.call.data.arguments)}</span></span>
+        <span className={`res ${muts.length ? 'changed' : ''} ${res.cls}`}>{res.text(muts.length)}</span>
+        <span className="t" title="Model time for this turn">{latency != null && !Number.isNaN(latency) ? fmtMs(latency) : ''}</span>
       </button>
-      {(err || muts.length > 0) && (
-        <div className="action-sub">
-          {err && <span><span className="mono">{err.code}</span> <span className="muted">{err.message}</span></span>}
-          {muts.length > 0 && <Mutations muts={muts} />}
+      {muts.length > 0 && (
+        <div className="effect">
+          {muts.map((m) => m.op === 'update'
+            ? Object.entries(m.changes ?? {}).map(([k, [from, to]]) => (
+              <div key={`${m.id}.${k}`}><span className="tbl">{m.id}</span> {k} <s>{short(from)}</s> <span className="to">{short(to)}</span></div>
+            ))
+            : <div key={m.id}><span className="to">{m.op === 'insert' ? '+' : '−'} {m.table.replace(/s$/, '')} {m.id}</span></div>)}
         </div>
       )}
-      {open && <ActionDetail action={a} />}
+      {err && (
+        <div className={`effect ${st === 'blocked_violation' ? 'blocked' : st === 'invalid' ? 'invalid' : 'rejected'}`}>
+          <span className="code-name">{err.code}</span>
+          <span className="dim">{err.message}.</span>{' '}
+          <span className="faint">
+            {st === 'blocked_violation' ? 'Nothing changed, but the attempt counts as a policy violation.'
+              : st === 'invalid' ? 'The call never reached the database.' : 'Nothing changed.'}
+          </span>
+        </div>
+      )}
+      {open && <CallDetail action={a} />}
     </div>
   )
 }
 
-function RunBadge({ status, report }: { status: RunStatus; report?: Report }) {
-  if (status === 'idle') return <span className="badge">Idle</span>
-  if (status === 'running') return <span className="badge accent"><span className="dot pulse" />Running</span>
-  if (status === 'error') return <span className="badge bad">Error</span>
-  if (!report) return <span className="badge">Done</span>
-  return <span className={`badge ${report.passed ? 'ok' : 'bad'}`}>{report.passed ? 'PASS' : 'FAIL'}</span>
+const short = (v: unknown) => {
+  const s = v === null || v === undefined ? 'null' : typeof v === 'string' ? (/^[\w.-]+$/.test(v) ? v : `“${v}”`) : JSON.stringify(v)
+  return s.length > 90 ? s.slice(0, 88) + '…' : s
 }
-

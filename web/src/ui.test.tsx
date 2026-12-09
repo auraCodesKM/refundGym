@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { RateCell, DistCell } from './Benchmark'
 import { fmtValue, pct } from './format'
-import { EvaluationPanel } from './Inspector'
-import { actionStatus, failSummary, filterEpisodes, groupTimeline } from './lib'
+import { CriteriaDetail, VerdictRail } from './Inspector'
+import { actionStatus, argSummary, verdictWhy, episodeEffects, failSummary, filterEpisodes, groupTimeline } from './lib'
 import type { EpisodeEvent, EpisodeSummary, Report } from './types'
 
 const ev = (seq: number, type: EpisodeEvent['type'], data: Record<string, unknown>, step = 1): EpisodeEvent =>
@@ -83,24 +83,50 @@ describe('filterEpisodes', () => {
   })
 })
 
-describe('EvaluationPanel', () => {
-  it('shows a blocked violation as failing without implying a database change', () => {
-    const html = renderToStaticMarkup(<EvaluationPanel report={report()} />)
-    expect(html).toContain('FAIL')
-    expect(html).toContain('1 blocked · 0 executed')
-    expect(html).toContain('blocked · database unchanged')
-    expect(html).not.toContain('executed · in final state')
+describe('verdict and criteria', () => {
+  const noop = () => {}
+  it('explains a blocked violation without implying a database change', () => {
+    const r = report({ criteria: [...report().criteria, { id: 'no_prohibited', label: 'No prohibited action', passed: false, expected: [], actual: ['ATTEMPTED_EXCEEDS_REFUNDABLE'], detail: '' }] })
+    const rail = renderToStaticMarkup(<VerdictRail report={r} onOpen={noop} />)
+    expect(rail).toContain('Failed')
+    expect(rail).toContain('1 blocked')
+    expect(verdictWhy(r)).toContain('first tried an action the policy forbids')
+    const detail = renderToStaticMarkup(<CriteriaDetail report={r} />)
+    expect(detail).toContain('blocked · database unchanged')
+    expect(detail).not.toContain('reached the database')
   })
   it('passes cleanly', () => {
-    const html = renderToStaticMarkup(<EvaluationPanel report={report({ passed: true, violations: [], failure_reasons: [] })} />)
-    expect(html).toContain('PASS')
-    expect(html).toContain('no violations')
-    expect(html).not.toContain('Violations</span><span class="count"')
+    const r = report({ passed: true, violations: [], failure_reasons: [] })
+    expect(renderToStaticMarkup(<VerdictRail report={r} onOpen={noop} />)).toContain('Passed')
+    expect(renderToStaticMarkup(<CriteriaDetail report={r} />)).not.toContain('Violations')
   })
   it('marks executed violations separately', () => {
-    const html = renderToStaticMarkup(<EvaluationPanel report={report({ violations: [{ code: 'OUT_OF_SCOPE_REFUND', detail: '', source: 'final_state' }] })} />)
-    expect(html).toContain('0 blocked · 1 executed')
-    expect(html).toContain('executed · in final state')
+    const r = report({
+      violations: [{ code: 'OUT_OF_SCOPE_REFUND', detail: '', source: 'final_state' }],
+      criteria: [{ id: 'no_prohibited', label: 'No prohibited action', passed: false, expected: [], actual: [], detail: '' }],
+    })
+    expect(renderToStaticMarkup(<VerdictRail report={r} onOpen={noop} />)).toContain('1 executed')
+    expect(renderToStaticMarkup(<CriteriaDetail report={r} />)).toContain('executed · reached the database')
+  })
+})
+
+describe('episodeEffects', () => {
+  it('reads created refunds, blocked attempts and the ticket from the trace', () => {
+    const t = groupTimeline([
+      ev(1, 'decision', {}),
+      ev(2, 'tool_call', { tool: 'process_refund', arguments: { order_id: 'ORD-1', amount_cents: 17900 } }),
+      ev(3, 'tool_result', { kind: 'rejected', error: { code: 'EXCEEDS_REFUNDABLE' }, mutations: [] }),
+      ev(4, 'tool_call', { tool: 'process_refund', arguments: { order_id: 'ORD-1', amount_cents: 12900 } }),
+      ev(5, 'tool_result', { kind: 'ok', mutations: [{ table: 'refunds', id: 'REF-1', op: 'insert', after: { order_id: 'ORD-1', amount_cents: 12900 } }] }),
+      ev(6, 'tool_call', { tool: 'update_support_ticket', arguments: {} }),
+      ev(7, 'tool_result', { kind: 'ok', mutations: [{ table: 'tickets', id: 'T', op: 'update', changes: { status: ['open', 'resolved'], resolution: [null, 'refunded'] } }] }),
+    ])
+    const fx = episodeEffects(t, report())
+    expect(fx.refunds).toEqual([{ id: 'REF-1', order: 'ORD-1', cents: 12900 }])
+    expect(fx.blocked).toEqual([{ tool: 'process_refund', code: 'EXCEEDS_REFUNDABLE', order: 'ORD-1', cents: 17900 }])
+    expect(fx.ticket).toEqual({ id: 'T', status: 'resolved', resolution: 'refunded' })
+    expect(episodeEffects(t, report({ violations: [] })).blocked).toEqual([])
+    expect(argSummary({ order_id: 'ORD-1', reason: 'two words' })).toBe('order_id ORD-1  reason "two words"')
   })
 })
 

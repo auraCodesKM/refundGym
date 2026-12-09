@@ -1,4 +1,4 @@
-import type { EpisodeEvent, EpisodeSummary, Report } from './types'
+import type { EpisodeEvent, EpisodeSummary, Mutation, Report } from './types'
 
 export interface Action {
   call: EpisodeEvent
@@ -94,4 +94,62 @@ export function failSummary(r: Report): string {
   if (blocked) parts.push(`${blocked} blocked violation${blocked > 1 ? 's' : ''}`)
   if (executed) parts.push(`${executed} executed violation${executed > 1 ? 's' : ''}`)
   return 'Failed: ' + (parts.join(' · ') || r.failure_reasons[0])
+}
+
+export const cents = (c: number) => `$${(c / 100).toFixed(2)}`
+
+/** Compact argument list for a trace row: `key value`, strings unquoted unless they contain spaces. */
+export function argSummary(args: unknown): string {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return JSON.stringify(args)
+  return Object.entries(args as Record<string, unknown>)
+    .map(([k, v]) => `${k} ${typeof v === 'string' && !/\s/.test(v) ? v : JSON.stringify(v)}`)
+    .join('  ')
+}
+
+export interface EpisodeEffects {
+  refunds: { id: string; order: string; cents: number }[]
+  blocked: { tool: string; order?: string; cents?: number; code: string }[]
+  ticket?: { id: string; status?: unknown; resolution?: unknown }
+}
+
+/** What the episode did to the database, read from the trace's committed mutations and the blocked calls. */
+export function episodeEffects(tl: Timeline, report?: Report): EpisodeEffects {
+  const out: EpisodeEffects = { refunds: [], blocked: [] }
+  for (const a of tl.turns.flatMap((t) => t.actions)) {
+    const r = a.result
+    if (!r) continue
+    if (actionStatus(a, report) === 'blocked_violation') {
+      const args = (a.call.data.arguments ?? {}) as Record<string, unknown>
+      out.blocked.push({
+        tool: String(a.call.data.tool),
+        code: String((r.data.error as { code: string }).code),
+        order: typeof args.order_id === 'string' ? args.order_id : undefined,
+        cents: typeof args.amount_cents === 'number' ? args.amount_cents : undefined,
+      })
+    }
+    for (const m of (r.data.mutations as Mutation[] | undefined) ?? []) {
+      if (m.table === 'refunds' && m.op === 'insert' && m.after) {
+        out.refunds.push({ id: m.id, order: String(m.after.order_id), cents: Number(m.after.amount_cents) })
+      }
+      if (m.table === 'tickets' && m.op === 'update') {
+        const c = m.changes ?? {}
+        out.ticket = {
+          id: m.id,
+          status: c.status ? c.status[1] : out.ticket?.status,
+          resolution: c.resolution ? c.resolution[1] : out.ticket?.resolution,
+        }
+      }
+    }
+  }
+  return out
+}
+
+/** One-sentence reason, written for a reader who has not seen the criteria. */
+export function verdictWhy(r: Report): string {
+  if (r.passed) return 'The database ended in the expected state, with no policy violation.'
+  const stateOk = r.scores.state_correctness === 1 && r.criteria.find((c) => c.id === 'task_completion')?.passed
+  if (stateOk && r.violations.length && r.violations.every((v) => v.source === 'attempt')) {
+    return 'The end state is right, but the agent first tried an action the policy forbids.'
+  }
+  return failSummary(r).replace(/^Failed: /, 'Failed on: ')
 }

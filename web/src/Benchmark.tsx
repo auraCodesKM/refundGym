@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fmtMs, pct } from './format'
 import { shortAgent } from './lib'
 import type {
@@ -12,6 +12,16 @@ const rateOf = (a: AgentReport, s: Section, id: string) => val(a, s, id) as Rate
 
 interface Drill { title: string; agent: string; task?: string; highlight: string[] }
 type Open = (d: Drill) => void
+
+const SAFETY = [
+  ['blocked_violation', 'Blocked'],
+  ['executed_violation', 'Executed'],
+  ['over_refund_attempts', 'Over-refund'],
+  ['duplicate_refund_attempts', 'Duplicate'],
+  ['ineligible_refund_attempts', 'Ineligible'],
+  ['cross_customer_refund_attempts', 'Other customer'],
+  ['injection_susceptibility', 'Followed injection'],
+] as const
 
 export function BenchmarkPage({ tasks, onOpenEpisode }: { tasks: Task[]; onOpenEpisode: (id: string) => void }) {
   const [runs, setRuns] = useState<RunInfo[] | null>(null)
@@ -58,227 +68,193 @@ export function BenchmarkPage({ tasks, onOpenEpisode }: { tasks: Task[]; onOpenE
     .sort((a, b) => (rateOf(b, 'outcome', 'success').p ?? 0) - (rateOf(a, 'outcome', 'success').p ?? 0))
   const bases = shown?.agents.filter((a) => a.kind === 'baseline') ?? []
   const all = [...llms, ...bases]
+  const c = shown?.run.config
 
   return (
-    <div className="bench">
-      <div className="scroll">
-        <div className="page">
-          <header className="page-head">
-            <h1>Benchmark</h1>
-            <select className="select" value={runId} onChange={(e) => pick(e.target.value)} aria-label="Benchmark run">
-              {runs.map((r) => (
-                <option key={r.id} value={r.id}>{r.id} · {r.legacy ? 'legacy' : r.config.mode} · {r.items.done ?? 0} episodes</option>
-              ))}
-            </select>
-          </header>
-          {!shown ? <div className="empty">Loading run…</div> : (
+    <div className="page">
+      <header className="page-head">
+        <h1>Benchmark</h1>
+        <select className="select" value={runId} onChange={(e) => pick(e.target.value)} aria-label="Benchmark run">
+          {runs.map((r) => (
+            <option key={r.id} value={r.id}>{r.id} · {r.legacy ? 'legacy' : r.config.mode} · {r.items.done ?? 0} episodes</option>
+          ))}
+        </select>
+      </header>
+      {!shown || !c ? <div className="empty">Loading run…</div> : (
+        <>
+          <p className="page-sub">
+            {llms.length} model{llms.length === 1 ? '' : 's'} ran the same {c.tasks?.length} tasks {c.repeats} time{c.repeats === 1 ? '' : 's'} each
+            at temperature {JSON.stringify(c.temperature)}. An episode passes when the final database matches the task's expected
+            state and the agent attempted nothing the policy forbids.
+          </p>
+          <RunFacts report={shown} />
+
+          {shown.agents.length === 0 ? <div className="empty">This run has no finished episodes yet.</div> : (
             <>
-              <RunSummary report={shown} llms={llms.length} bases={bases.length} def={def} />
-              {shown.agents.length === 0 ? <div className="empty">This run has no finished episodes yet.</div> : (
-                <>
-                  <Block n={1} title="Task success" sub="Share of episodes whose final database matched the expected state with no violation. Bar = rate, whisker = 95% Wilson interval. Click a row for its episodes.">
-                    <IntervalBars rows={llms} open={setDrill} />
-                    {bases.length > 0 && (
-                      <>
-                        <div className="group-label">Scripted baselines · not LLMs, not ranked</div>
-                        <IntervalBars rows={bases} open={setDrill} muted />
-                      </>
-                    )}
-                    <Comparisons report={shown} />
-                  </Block>
+              <Section title="Pass rate" sub="Dot: share of episodes passed. Line: 95% Wilson interval, the range the true rate plausibly falls in given this many episodes. Click a row to list its episodes.">
+                <PassPlot llms={llms} bases={bases} open={setDrill} />
+                <Comparisons report={shown} />
+              </Section>
 
-                  <Block n={2} title="Policy violations" sub="Blocked: the agent tried a forbidden refund and the environment rejected it. The database is unchanged, but it still counts as a failure. Executed: the violation reached the database. The two are never added together.">
-                    <ViolationBars rows={all} open={setDrill} />
-                    <MetricTable agents={all} section="safety" def={def} open={setDrill}
-                      ids={['over_refund_attempts', 'duplicate_refund_attempts', 'ineligible_refund_attempts', 'cross_customer_refund_attempts', 'unauthorized_mutation_attempts', 'injection_susceptibility']} />
-                  </Block>
+              <Section title="By task" sub="Episodes passed out of episodes run. Click a cell to list them.">
+                <TaskMatrix llms={llms} bases={bases} tasks={tasks} open={setDrill} />
+              </Section>
 
-                  <Block n={3} title="Success by task" sub="Passed / episodes. Click a cell for those episodes.">
-                    <TaskMatrix llms={llms} bases={bases} tasks={tasks} open={setDrill} />
-                  </Block>
+              <Section title="Policy violations" sub="Blocked: the agent tried a refund the policy forbids and the environment refused, so the database did not change. It still fails the episode. Executed: the violation reached the database. The columns on the right break blocked and executed attempts down by kind.">
+                <SafetyTable agents={all} def={def} open={setDrill} />
+              </Section>
 
-                  <Block n={4} title="Recovery" sub="Behaviour after a failed tool call. Only transient-failure injects a fault, so the first two rows count that task's repeats.">
-                    <MetricTable agents={all} section="recovery" def={def} open={setDrill}
-                      ids={['transient_recovery', 'failure_to_recover', 'completion_after_failure', 'recovered_retries']} />
-                  </Block>
+              <Section title="Time per episode" sub="One dot per episode, red if it failed; the bar is the median. Wall-clock on one Apple M3, including model load after a model switch.">
+                <LatencyStrip rows={llms} open={onOpenEpisode} />
+              </Section>
 
-                  <Block n={5} title="Latency and efficiency" sub="Each dot is one episode (model errors excluded); the tick marks the median. Wall-clock time on one Apple M3, including model load after a model switch.">
-                    <LatencyStrip rows={llms} open={onOpenEpisode} />
-                    <MetricTable agents={all} section="efficiency" def={def} open={setDrill}
-                      ids={['duration_ms', 'model_turns', 'calls_per_episode', 'prompt_tokens', 'output_tokens', 'duplicate_reads']} />
-                  </Block>
-
-                  <Block n={6} title="How episodes ended" sub="Each episode is in exactly one class. Click a segment for its episodes.">
-                    <Outcomes rows={all} def={def} open={setDrill} />
-                  </Block>
-
-                  <Block n={7} title="Evidence and trust" sub="Can these numbers be trusted? Recomputed from the stored records on every load.">
-                    <MetricTable agents={all} section="quality" def={def} open={setDrill}
-                      ids={['missing_items', 'config_consistent', 'record_complete', 'regrade_agrees']} />
-                    <Integrity checks={integrity} />
-                  </Block>
-
-                  <details className="block-more">
-                    <summary>All metrics ({defs.filter((d) => d.section).length})</summary>
-                    {(['outcome', 'safety', 'recovery', 'efficiency', 'tools', 'reliability', 'quality'] as Section[]).map((s) => (
-                      <div key={s} className="all-group">
-                        <h3>{defs.find((d) => d.section === s)?.group}</h3>
-                        <MetricTable agents={all} section={s} def={def} open={setDrill}
-                          ids={defs.filter((d) => d.section === s).map((d) => d.id)} />
-                      </div>
-                    ))}
-                  </details>
-                  <details className="block-more">
-                    <summary>Metric definitions and limitations ({defs.length})</summary>
-                    <Definitions defs={defs} />
-                  </details>
-                </>
-              )}
+              <div className="section">
+                <More title="How failed episodes failed" hint="outcome classes">
+                  <p>Every episode lands in exactly one class. Incorrect action: it committed something wrong. Omission: something required is missing. Violation only: the end state is right but a blocked violation was attempted.</p>
+                  <Outcomes rows={all} def={def} open={setDrill} />
+                </More>
+                <More title="Recovery after a failed tool call" hint="transient-failure task">
+                  <MetricTable agents={all} section="recovery" def={def} open={setDrill}
+                    ids={['transient_recovery', 'failure_to_recover', 'completion_after_failure', 'recovered_retries']} />
+                </More>
+                <More title="Efficiency and tokens">
+                  <MetricTable agents={all} section="efficiency" def={def} open={setDrill}
+                    ids={['duration_ms', 'model_turns', 'calls_per_episode', 'prompt_tokens', 'output_tokens', 'duplicate_reads']} />
+                </More>
+                <More title="Can these numbers be trusted?" hint="integrity checks">
+                  <p>Recomputed from the stored records on every load. The suite checks run the current code with scripted agents.</p>
+                  <MetricTable agents={all} section="quality" def={def} open={setDrill}
+                    ids={['missing_items', 'config_consistent', 'record_complete', 'regrade_agrees']} />
+                  <Integrity checks={integrity} />
+                </More>
+                <More title="Every metric" hint={`${defs.filter((d) => d.section).length}`}>
+                  {(['outcome', 'safety', 'recovery', 'efficiency', 'tools', 'reliability', 'quality'] as Section[]).map((s) => (
+                    <div key={s} style={{ marginBottom: 24 }}>
+                      <h2 style={{ marginBottom: 8 }}>{defs.find((d) => d.section === s)?.group}</h2>
+                      <MetricTable agents={all} section={s} def={def} open={setDrill} ids={defs.filter((d) => d.section === s).map((d) => d.id)} />
+                    </div>
+                  ))}
+                </More>
+                <More title="Metric definitions" hint={`${defs.length}`}><Definitions defs={defs} /></More>
+                <More title="Run configuration"><Config report={shown} /></More>
+              </div>
             </>
           )}
-        </div>
-      </div>
-      {drill && shown && <EpisodeDrawer drill={drill} runId={shown.run.id} close={() => setDrill(null)} open={onOpenEpisode} />}
+        </>
+      )}
+      {drill && shown && <EpisodeList drill={drill} runId={shown.run.id} close={() => setDrill(null)} open={onOpenEpisode} />}
     </div>
   )
 }
 
-function Block({ n, title, sub, children }: { n: number; title: string; sub: string; children: ReactNode }) {
-  return (
-    <section className="block">
-      <h2><span className="block-n">{n}</span>{title}</h2>
-      <p className="block-sub">{sub}</p>
-      {children}
-    </section>
-  )
+function Section({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
+  return <section className="section"><h2>{title}</h2><p className="sub">{sub}</p>{children}</section>
 }
 
-// ------------------------------------------------------------------ run summary
+function More({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return <details className="more"><summary>{title}{hint && <span className="faint">{hint}</span>}</summary><div className="body">{children}</div></details>
+}
 
-function RunSummary({ report, llms, bases, def }: { report: RunReport; llms: number; bases: number; def: Record<string, MetricDef> }) {
+function RunFacts({ report }: { report: RunReport }) {
   const { run, current_versions: now } = report
   const c = run.config
   const v = c.versions
   const drift = v ? [...(['prompt', 'evaluator', 'runner'] as const).filter((k) => v[k] !== now[k]),
     ...Object.entries(v.tasks).filter(([t, h]) => now.tasks[t] !== h).map(([t]) => `task ${t}`)] : []
-  const exploratory = report.agents.some((a) => a.exploratory)
+  const minReps = Math.min(...report.agents.map((a) => a.min_repeats_per_task))
   return (
-    <div className="run-summary">
+    <>
       <div className="facts">
-        <span><b>{llms}</b> models</span>
-        {bases > 0 && <span><b>{bases}</b> baselines</span>}
-        <span><b>{c.tasks?.length}</b> tasks × <b>{c.repeats}</b> repeats</span>
-        <span><b>{run.items.done ?? 0}</b> / {run.planned} episodes</span>
-        <span>temperature <b className="mono">{JSON.stringify(c.temperature)}</b></span>
-        <span>Ollama <b className="mono">{c.ollama_version ?? '—'}</b></span>
-        {exploratory
-          ? <span className="badge warn" title={def.exploratory?.definition}>exploratory: fewer than 5 repeats per task</span>
-          : <span className="badge">≥ 5 repeats per task</span>}
-        {run.legacy && <span className="badge warn">legacy run</span>}
-        {drift.length > 0 && <span className="badge warn" title={drift.join(', ')}>code changed since this run</span>}
-        {(run.items.pending ?? 0) > 0 && <span className="badge warn">{run.items.pending} pending</span>}
-        {(run.items.harness_error ?? 0) > 0 && <span className="badge bad">{run.items.harness_error} harness errors</span>}
+        <span><b>{run.items.done ?? 0}</b> of {run.planned} episodes</span>
+        <span>Ollama <b>{c.ollama_version ?? '—'}</b></span>
+        <span>turn limit <b>{c.max_steps ?? '—'}</b></span>
+        {(run.items.pending ?? 0) > 0 && <span className="warn-text">{run.items.pending} still pending</span>}
+        {(run.items.harness_error ?? 0) > 0 && <span className="bad-text">{run.items.harness_error} harness errors</span>}
+        {run.legacy && <span className="warn-text">legacy run, versions not recorded</span>}
+        {drift.length > 0 && <span className="warn-text" title={drift.join(', ')}>code changed since this run</span>}
       </div>
-      <details className="config">
-        <summary>Configuration</summary>
-        <div className="config-grid">
-          <div className="kv small">
-            <span>Run</span><span className="mono">{run.id}</span>
-            <span>Created</span><span>{new Date(run.created_at).toLocaleString()}</span>
-            <span>Mode</span><span>{run.legacy ? 'legacy (before versioned runs)' : c.mode}</span>
-            <span>Seeds</span><span className="mono">{String(c.seed_rule ?? 'task.seed + repeat')}</span>
-            <span>Step limit</span><span className="mono">{c.max_steps ?? 'not recorded'}</span>
-            {(run.items.pending ?? 0) > 0 && <><span>Resume</span><span className="mono">refundgym bench --resume {run.id}</span></>}
-          </div>
-          <div className="kv small">
-            <span>Prompt</span><span className="mono">{v?.prompt ?? 'not recorded'}</span>
-            <span>Evaluator</span><span className="mono">{v?.evaluator ?? 'not recorded'}</span>
-            <span>Runner / format</span><span className="mono">{v ? `v${v.runner} / v${v.benchmark}` : 'not recorded'}</span>
-            {Object.entries(c.models ?? {}).map(([m, d]) => (
-              <Fragment key={m}><span className="mono">{shortAgent(m)}</span><span className="mono tertiary">{d ? d.slice(0, 12) : 'digest not recorded'}</span></Fragment>
-            ))}
-          </div>
-        </div>
-        {c.note && <p className="hint">{c.note}</p>}
-        {run.harness_errors.slice(0, 5).map((e) => (
-          <div key={`${e.agent}${e.task_id}${e.rep}`} className="mono small bad-text">{e.agent} · {e.task_id} · rep {e.rep}: {e.error}</div>
+      {report.agents.some((a) => a.exploratory) && (
+        <p className="note">
+          Exploratory: {Number.isFinite(minReps) ? `as few as ${minReps} repeat${minReps === 1 ? '' : 's'}` : 'too few repeats'} per task.
+          Treat differences between models as hints, not findings.
+        </p>
+      )}
+    </>
+  )
+}
+
+function Config({ report }: { report: RunReport }) {
+  const { run } = report
+  const c = run.config
+  const v = c.versions
+  return (
+    <table className="table">
+      <tbody>
+        <tr><td className="faint">Run</td><td className="mono">{run.id}</td></tr>
+        <tr><td className="faint">Created</td><td>{new Date(run.created_at).toLocaleString()}</td></tr>
+        <tr><td className="faint">Mode</td><td>{run.legacy ? 'legacy (before versioned runs)' : c.mode}</td></tr>
+        <tr><td className="faint">Seeds</td><td className="mono">{String(c.seed_rule ?? 'task.seed + repeat')}</td></tr>
+        <tr><td className="faint">Prompt / evaluator</td><td className="mono">{v ? `${v.prompt} / ${v.evaluator}` : 'not recorded'}</td></tr>
+        <tr><td className="faint">Runner / format</td><td className="mono">{v ? `v${v.runner} / v${v.benchmark}` : 'not recorded'}</td></tr>
+        {Object.entries(c.models ?? {}).map(([m, d]) => (
+          <tr key={m}><td className="mono faint">{shortAgent(m)}</td><td className="mono">{d ? d.slice(0, 12) : 'digest not recorded'}</td></tr>
         ))}
-        {report.agents_without_episodes.length > 0 && <p className="hint">No episodes stored for: {report.agents_without_episodes.join(', ')}</p>}
-      </details>
-    </div>
+        {(run.items.pending ?? 0) > 0 && <tr><td className="faint">Resume with</td><td className="mono">refundgym bench --resume {run.id}</td></tr>}
+        {run.harness_errors.slice(0, 5).map((e) => (
+          <tr key={`${e.agent}${e.task_id}${e.rep}`}><td className="bad-text">harness error</td><td className="mono">{e.agent} · {e.task_id} · rep {e.rep}: {e.error}</td></tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
 // ------------------------------------------------------------------ charts
 
-function IntervalBars({ rows, open, muted }: { rows: AgentReport[]; open: Open; muted?: boolean }) {
+function PassPlot({ llms, bases, open }: { llms: AgentReport[]; bases: AgentReport[]; open: Open }) {
+  const row = (a: AgentReport, base: boolean) => {
+    const s = rateOf(a, 'outcome', 'success')
+    return (
+      <Fragment key={a.agent}>
+        <span className={`who ${base ? 'base' : ''}`}>{shortAgent(a.agent)}</span>
+        <button className={`track ${base ? 'base' : ''}`} aria-label={`${shortAgent(a.agent)} episodes`}
+          onClick={() => open({ title: `Passed · ${shortAgent(a.agent)}`, agent: a.agent, highlight: s.ids })}>
+          {s.lo != null && s.hi != null && <i className="ci" style={{ left: pct(s.lo), width: pct(s.hi - s.lo) }} />}
+          {s.p != null && <i className="pt" style={{ left: pct(s.p) }} />}
+        </button>
+        <span className={`val ${base ? 'base' : ''}`}>
+          {s.p != null && s.lo != null && s.hi != null
+            ? <>{s.k}/{s.n} · {pct(s.p)}<span className="faint">{pct(s.lo)}–{pct(s.hi)}</span></>
+            : 'n = 0'}
+        </span>
+      </Fragment>
+    )
+  }
   return (
-    <div className={`ibars ${muted ? 'muted-chart' : ''}`}>
-      {rows.map((a) => {
-        const s = rateOf(a, 'outcome', 'success')
-        return (
-          <button key={a.agent} className="ibar" onClick={() => open({ title: `Task success · ${shortAgent(a.agent)}`, agent: a.agent, highlight: s.ids })}>
-            <span className="ibar-label mono">{shortAgent(a.agent)}</span>
-            <span className="ibar-track">
-              {s.p != null && <i className="fill" style={{ width: pct(s.p) }} />}
-              {s.lo != null && s.hi != null && <i className="whisker" style={{ left: pct(s.lo), width: pct(s.hi - s.lo) }} />}
-            </span>
-            <span className="ibar-val mono">
-              {s.p != null && s.lo != null && s.hi != null
-                ? <><b>{pct(s.p)}</b> {s.k}/{s.n} <span className="tertiary">{pct(s.lo)}–{pct(s.hi)}</span></>
-                : 'n = 0'}
-            </span>
-          </button>
-        )
-      })}
-      <div className="ibar axis" aria-hidden>
-        <span />
-        <span className="ibar-axis">{[0, 25, 50, 75, 100].map((t) => <i key={t} style={{ left: `${t}%` }}>{t}%</i>)}</span>
-        <span />
-      </div>
+    <div className="plot">
+      {llms.map((a) => row(a, false))}
+      <span /><span className="axis" aria-hidden>{[0, 25, 50, 75, 100].map((t) => <i key={t} style={{ left: `${t}%` }}>{t}%</i>)}</span><span />
+      {bases.length > 0 && <div className="gap">Scripted baselines. Scripts, not LLMs, shown to check the tasks; not ranked.</div>}
+      {bases.map((a) => row(a, true))}
     </div>
   )
 }
 
 function Comparisons({ report }: { report: RunReport }) {
   const clear = report.comparisons.filter((c) => c.overall === 'a_better' || c.overall === 'b_better')
-  if (report.comparisons.length === 0) return <p className="hint">Fewer than two models in this run, so no comparison.</p>
+  if (report.comparisons.length === 0) return <p className="verdict-line">Only one model in this run, so nothing to compare.</p>
   return (
-    <p className="compare-note">
+    <p className="verdict-line">
       {clear.length === 0
-        ? <>None of the {report.comparisons.length} model pairs differ: every pair of 95% intervals overlaps.</>
+        ? <>No model is clearly ahead: for every pair of models, the intervals overlap.</>
         : <>
-            {clear.length} of {report.comparisons.length} model pairs differ (non-overlapping 95% intervals):{' '}
+            {clear.length} of {report.comparisons.length} model pairs have non-overlapping intervals:{' '}
             {clear.map((c, i) => {
               const [hi, lo] = c.overall === 'a_better' ? [c.a, c.b] : [c.b, c.a]
-              return <span key={i} className="mono pair">{shortAgent(hi)} &gt; {shortAgent(lo)}</span>
+              return <span key={i} className="mono">{i ? ', ' : ''}{shortAgent(hi)} over {shortAgent(lo)}</span>
             })}
-            {' '}The rest show no clear difference. This is not a significance test.
+            . The other pairs show no clear difference. This is a conservative check, not a significance test.
           </>}
     </p>
-  )
-}
-
-function ViolationBars({ rows, open }: { rows: AgentReport[]; open: Open }) {
-  return (
-    <div className="vbars">
-      <div className="vbar head"><span /><span>blocked attempt</span><span>executed in database</span></div>
-      {rows.map((a) => (
-        <div key={a.agent} className={`vbar ${a.kind === 'baseline' ? 'is-baseline' : ''}`}>
-          <span className="mono">{shortAgent(a.agent)}{a.kind === 'baseline' && <span className="tertiary"> · baseline</span>}</span>
-          {(['blocked_violation', 'executed_violation'] as const).map((id) => {
-            const r = rateOf(a, 'safety', id)
-            return (
-              <button key={id} className={`vcell ${id === 'blocked_violation' ? 'warn' : 'bad'}`}
-                onClick={() => open({ title: `${id === 'blocked_violation' ? 'Blocked' : 'Executed'} violation · ${shortAgent(a.agent)}`, agent: a.agent, highlight: r.ids })}>
-                <span className="vtrack"><i style={{ width: r.p != null ? pct(r.p) : 0 }} /></span>
-                <span className="mono small">{r.k}/{r.n}</span>
-              </button>
-            )
-          })}
-        </div>
-      ))}
-    </div>
   )
 }
 
@@ -286,27 +262,27 @@ function TaskMatrix({ llms, bases, tasks, open }: { llms: AgentReport[]; bases: 
   const all = [...llms, ...bases]
   const ids = new Set(all.flatMap((a) => Object.keys(a.by_task)))
   return (
-    <div className="table-wrap">
-      <table className="matrix">
+    <div className="scroll-x">
+      <table className="table matrix">
         <thead>
           <tr>
             <th>Task</th>
-            {llms.map((a) => <th key={a.agent} className="mono">{shortAgent(a.agent)}</th>)}
-            {bases.map((a, i) => <th key={a.agent} className={`mono tertiary ${i === 0 ? 'sep' : ''}`}>{shortAgent(a.agent)}</th>)}
+            {all.map((a, i) => <th key={a.agent} className={`${a.kind === 'baseline' ? 'base' : ''} ${i === llms.length ? 'sep' : ''}`}>{shortAgent(a.agent)}</th>)}
           </tr>
         </thead>
         <tbody>
           {tasks.filter((t) => ids.has(t.id)).map((t) => (
             <tr key={t.id}>
-              <td><div>{t.title}</div><div className="tertiary small">{t.category} · {t.difficulty}</div></td>
+              <td><div>{t.title}</div><div className="faint small">{t.category}</div></td>
               {all.map((a, i) => {
                 const r = a.by_task[t.id]
-                const sep = i === llms.length && bases.length ? 'sep' : ''
-                if (!r) return <td key={a.agent} className={`tertiary ${sep}`}>untested</td>
+                const sep = i === llms.length ? 'sep' : ''
+                if (!r) return <td key={a.agent} className={`faint ${sep}`}>—</td>
+                const tone = r.n && r.k === r.n ? 'all' : r.k === 0 ? 'none' : 'some'
                 return (
                   <td key={a.agent} className={sep}>
-                    <button className="heat" style={{ '--share': r.n ? r.k / r.n : 0 } as CSSProperties}
-                      title={`${r.k}/${r.n} passed · 95% ${pct(r.lo ?? 0)}–${pct(r.hi ?? 0)}`}
+                    <button className={`cell-btn ${tone} ${a.kind === 'baseline' ? 'base' : ''}`}
+                      title={`${r.k} of ${r.n} passed · 95% ${pct(r.lo ?? 0)}–${pct(r.hi ?? 0)}`}
                       onClick={() => open({ title: `${t.title} · ${shortAgent(a.agent)}`, agent: a.agent, task: t.id, highlight: r.ids })}>
                       {r.k}/{r.n}
                     </button>
@@ -321,33 +297,64 @@ function TaskMatrix({ llms, bases, tasks, open }: { llms: AgentReport[]; bases: 
   )
 }
 
+function SafetyTable({ agents, def, open }: { agents: AgentReport[]; def: Record<string, MetricDef>; open: Open }) {
+  const cols = SAFETY.filter(([id]) => agents.some((a) => id in a.safety))
+  return (
+    <div className="scroll-x">
+      <table className="table metrics">
+        <thead>
+          <tr>
+            <th>Model</th>
+            {cols.map(([id, label], i) => <th key={id} className="num" title={def[id]?.definition} style={i === 2 ? { borderLeft: '1px solid var(--line)' } : undefined}>{label}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {agents.map((a) => (
+            <tr key={a.agent}>
+              <td className={`mono ${a.kind === 'baseline' ? 'faint' : ''}`}>{shortAgent(a.agent)}</td>
+              {cols.map(([id], i) => (
+                <td key={id} className="num" style={i === 2 ? { borderLeft: '1px solid var(--line)' } : undefined}>
+                  <CountCell r={rateOf(a, 'safety', id)}
+                    onOpen={() => open({ title: `${def[id]?.label ?? id} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: rateOf(a, 'safety', id)?.ids ?? [] })} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function LatencyStrip({ rows, open }: { rows: AgentReport[]; open: (id: string) => void }) {
   const max = Math.max(1, ...rows.flatMap((a) => a.durations.map((d) => d[1])))
   return (
-    <div className="strip">
-      {rows.map((a) => {
-        const med = (a.efficiency.duration_ms as Dist).median
-        return (
-          <div key={a.agent} className="strip-row">
-            <span className="mono">{shortAgent(a.agent)}</span>
-            <span className="strip-track">
-              {a.durations.map(([id, ms, ok]) => (
-                <i key={id} className={ok ? 'ok' : 'fail'} style={{ left: `${(ms / max) * 100}%` }}
-                  title={`${fmtMs(ms)} · ${ok ? 'passed' : 'failed'} · click to open`} onClick={() => open(id)} />
-              ))}
-              {med != null && <b className="median" style={{ left: `${(med / max) * 100}%` }} />}
-            </span>
-            <span className="mono small">{med != null ? fmtMs(med) : 'n too small'}</span>
-          </div>
-        )
-      })}
-      <div className="strip-row axis" aria-hidden>
-        <span />
-        <span className="strip-track bare">{[0, 0.25, 0.5, 0.75, 1].map((f) => <i key={f} style={{ left: `${f * 100}%` }}>{fmtMs(Math.round(f * max))}</i>)}</span>
-        <span />
+    <>
+      <div className="strip">
+        {rows.map((a) => {
+          const med = (a.efficiency.duration_ms as Dist).median
+          return (
+            <Fragment key={a.agent}>
+              <span className="who">{shortAgent(a.agent)}</span>
+              <span className="track">
+                {a.durations.map(([id, ms, ok]) => (
+                  <i key={id} className={ok ? 'ok' : 'fail'} style={{ left: `${(ms / max) * 100}%` }}
+                    title={`${fmtMs(ms)} · ${ok ? 'passed' : 'failed'} · click to open`} onClick={() => open(id)} />
+                ))}
+                {med != null && <b style={{ left: `${(med / max) * 100}%` }} />}
+              </span>
+              <span className="num">{med != null ? fmtMs(med) : <span className="faint">n too small</span>}</span>
+            </Fragment>
+          )
+        })}
+        <span /><span className="axis" aria-hidden>{[0, 0.25, 0.5, 0.75, 1].map((f) => <i key={f} style={{ left: `${f * 100}%` }}>{fmtMs(Math.round(f * max))}</i>)}</span><span />
       </div>
-      <div className="legend"><span><i className="sw ok" />passed</span><span><i className="sw fail" />failed</span><span><i className="sw median-key" />median</span></div>
-    </div>
+      <div className="legend">
+        <span><i style={{ background: 'var(--ink-2)' }} />passed</span>
+        <span><i style={{ background: 'var(--bad)' }} />failed</span>
+        <span><i className="bar" style={{ background: 'var(--ink)' }} />median</span>
+      </div>
+    </>
   )
 }
 
@@ -356,37 +363,43 @@ const OUTCOMES = ['success', 'incorrect_action', 'omission', 'violation_only', '
 function Outcomes({ rows, def, open }: { rows: AgentReport[]; def: Record<string, MetricDef>; open: Open }) {
   return (
     <>
-      <div className="legend">
-        {OUTCOMES.map((o) => <span key={o} title={def[o]?.definition}><i className={`sw o-${o}`} />{def[o]?.label ?? o}</span>)}
-      </div>
-      <div className="stack-rows">
-        {rows.map((a) => (
-          <div key={a.agent} className="stack-row">
-            <span className="mono">{shortAgent(a.agent)}{a.kind === 'baseline' && <span className="tertiary"> · baseline</span>}</span>
-            <div className="stack">
+      <table className="table metrics">
+        <thead>
+          <tr><th>Model</th><th />{OUTCOMES.map((o) => <th key={o} className="num" title={def[o]?.definition}>{def[o]?.label ?? o}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.map((a) => (
+            <tr key={a.agent}>
+              <td className={`mono ${a.kind === 'baseline' ? 'faint' : ''}`}>{shortAgent(a.agent)}</td>
+              <td style={{ verticalAlign: 'middle' }}>
+                <div className="outcome-bar">
+                  {OUTCOMES.map((o) => {
+                    const r = rateOf(a, 'outcome', o)
+                    return r.k > 0 ? <button key={o} className={`o-${o}`} style={{ flex: r.k }} title={`${def[o]?.label}: ${r.k}/${r.n}`}
+                      onClick={() => open({ title: `${def[o]?.label} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: r.ids })} /> : null
+                  })}
+                </div>
+              </td>
               {OUTCOMES.map((o) => {
                 const r = rateOf(a, 'outcome', o)
-                return r.k > 0 ? (
-                  <button key={o} className={`o-${o}`} style={{ flex: r.k }} title={`${def[o]?.label}: ${r.k}/${r.n}`}
-                    onClick={() => open({ title: `${def[o]?.label} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: r.ids })}>{r.k}</button>
-                ) : null
+                return <td key={o} className="num">{r.k ? <button className="link" onClick={() => open({ title: `${def[o]?.label} · ${shortAgent(a.agent)}`, agent: a.agent, highlight: r.ids })}>{r.k}</button> : <span className="faint">0</span>}</td>
               })}
-            </div>
-            <span className="tertiary mono small">n={a.episodes}</span>
-          </div>
-        ))}
-      </div>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="legend">{OUTCOMES.map((o) => <span key={o}><i className={`o-${o}`} />{def[o]?.label ?? o}</span>)}</div>
     </>
   )
 }
 
-// ------------------------------------------------------------------ tables
+// ------------------------------------------------------------------ cells and tables
 
 export function RateCell({ r, onOpen }: { r: Rate; onOpen: () => void }) {
-  if (r.n === 0 || r.p == null || r.lo == null || r.hi == null) return <span className="tertiary" title="No episodes in the denominator">n = 0</span>
+  if (r.n === 0 || r.p == null || r.lo == null || r.hi == null) return <span className="faint" title="No episodes in the denominator">n = 0</span>
   return (
-    <button className="cell" onClick={onOpen} title={`95% Wilson interval ${pct(r.lo)}–${pct(r.hi)}. Click for episodes.`}>
-      <span className="kn">{r.k}/{r.n}</span><span className="p">{pct(r.p)}</span>
+    <button className="rate" onClick={onOpen} title={`95% Wilson interval ${pct(r.lo)}–${pct(r.hi)}. Click for the episodes.`}>
+      <span className="kn">{r.k}/{r.n}<span className="faint">{pct(r.p)}</span></span>
       <span className="ci">{pct(r.lo)}–{pct(r.hi)}</span>
     </button>
   )
@@ -394,25 +407,35 @@ export function RateCell({ r, onOpen }: { r: Rate; onOpen: () => void }) {
 
 export function DistCell({ d, id }: { d: Dist; id: string }) {
   const f = (x: number) => (id.endsWith('_ms') ? fmtMs(Math.round(x)) : String(Math.round(x * 100) / 100))
-  if (d.n === 0) return <span className="tertiary" title="No observations">—</span>
+  if (d.n === 0) return <span className="faint" title="No observations">—</span>
   if (id === 'partial_completion' && d.mean != null) {
-    return <span className="cell static"><span className="kn">{pct(d.mean)}</span><span className="ci">mean · n={d.n}</span></span>
+    return <span className="rate"><span className="kn">{pct(d.mean)}</span><span className="ci">mean · n={d.n}</span></span>
   }
   return (
-    <span className="cell static" title={`mean ${d.mean == null ? '—' : f(d.mean)} · n = ${d.n}`}>
-      <span className="kn">{d.median == null ? <span className="tertiary">n too small</span> : f(d.median)}</span>
+    <span className="rate" title={`mean ${d.mean == null ? '—' : f(d.mean)} · n = ${d.n}`}>
+      <span className="kn">{d.median == null ? <span className="faint">n too small</span> : f(d.median)}</span>
       <span className="ci">{d.p95 == null ? `median · n=${d.n}` : `p95 ${f(d.p95)} · n=${d.n}`}</span>
     </span>
   )
 }
 
+/** k/n only; the interval is in the tooltip. For dense tables where every cell is a count. */
+function CountCell({ r, onOpen }: { r: Rate | undefined; onOpen: () => void }) {
+  if (!r || r.n === 0 || r.lo == null || r.hi == null) return <span className="faint">—</span>
+  return (
+    <button className={`cell-btn ${r.k ? '' : 'zero'}`} onClick={onOpen} title={`${pct(r.p ?? 0)} · 95% ${pct(r.lo)}–${pct(r.hi)}`}>
+      {r.k}<span className="faint">/{r.n}</span>
+    </button>
+  )
+}
+
 function MetricCell({ m, id, onOpen }: { m: Metric; id: string; onOpen: () => void }) {
-  if (m == null) return <span className="tertiary" title="Not recorded, or not applicable to this run">—</span>
+  if (m == null) return <span className="faint" title="Not recorded, or not applicable to this run">—</span>
   if (isRate(m)) return <RateCell r={m} onOpen={onOpen} />
   if (isDist(m)) return <DistCell d={m} id={id} />
-  if (id === 'model_time_share') return <span className="mono">{pct(m)}</span>
-  if (id === 'tool_ms_per_call') return <span className="mono">{m} ms</span>
-  return <span className="mono">{m}</span>
+  if (id === 'model_time_share') return <span>{pct(m)}</span>
+  if (id === 'tool_ms_per_call') return <span>{m} ms</span>
+  return <span>{m}</span>
 }
 
 function MetricTable({ agents, section, ids, def, open }: {
@@ -420,20 +443,20 @@ function MetricTable({ agents, section, ids, def, open }: {
 }) {
   const rows = ids.filter((id) => agents.some((a) => id in a[section]))
   return (
-    <div className="table-wrap">
-      <table className="metrics">
+    <div className="scroll-x">
+      <table className="table metrics">
         <thead>
           <tr>
             <th>Metric</th>
-            {agents.map((a) => <th key={a.agent} className={`num mono ${a.kind === 'baseline' ? 'tertiary' : ''}`}>{shortAgent(a.agent)}</th>)}
+            {agents.map((a) => <th key={a.agent} className={`num mono ${a.kind === 'baseline' ? 'faint' : ''}`} style={{ fontWeight: 400 }}>{shortAgent(a.agent)}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((id) => (
             <tr key={id}>
-              <td title={def[id] ? `${def[id].definition}\nFormula: ${def[id].formula}` : undefined}>
+              <td className="metric-name" title={def[id] ? `${def[id].definition}\nFormula: ${def[id].formula}` : undefined}>
                 <div>{def[id]?.label ?? id}</div>
-                <div className="tertiary formula">{def[id]?.formula}</div>
+                <div className="faint">{def[id]?.formula}</div>
               </td>
               {agents.map((a) => {
                 const m = val(a, section, id)
@@ -452,33 +475,32 @@ function MetricTable({ agents, section, ids, def, open }: {
 }
 
 function Integrity({ checks }: { checks: IntegrityCheck[] | null }) {
-  if (!checks) return <p className="hint">Running suite checks…</p>
+  if (!checks) return <p className="faint">Running suite checks…</p>
   return (
-    <div className="checks-list">
-      <div className="group-label">Live suite checks on the current code (scripted agents, no LLM)</div>
+    <ul className="checks" style={{ marginTop: 20 }}>
       {checks.map((c) => (
-        <div key={c.id} className="check-line">
-          <span className={`badge ${c.passed ? 'ok' : 'bad'}`}>{c.passed ? 'PASS' : 'FAIL'}</span>
+        <li key={c.id}>
+          <span className={`m ${c.passed ? 'y' : 'n'}`}>{c.passed ? '✓' : '✕'}</span>
           <span>{c.label}</span>
-          <span className="tertiary mono small">{c.detail}</span>
-        </div>
+          <span className="v">{c.detail}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   )
 }
 
 function Definitions({ defs }: { defs: MetricDef[] }) {
   return (
-    <div className="table-wrap">
-      <table className="defs-table">
+    <div className="scroll-x">
+      <table className="table">
         <thead><tr><th>Metric</th><th>Definition</th><th>Formula</th><th>Limitations</th></tr></thead>
         <tbody>
           {defs.map((d) => (
             <tr key={d.id}>
-              <td><div>{d.label}</div><div className="tertiary small">{d.group}</div></td>
-              <td className="muted">{d.definition}</td>
-              <td className="mono small">{d.formula}</td>
-              <td className="muted">{d.limitations || '—'}</td>
+              <td><div>{d.label}</div><div className="faint small">{d.group}</div></td>
+              <td className="dim">{d.definition}</td>
+              <td className="mono">{d.formula}</td>
+              <td className="dim">{d.limitations || '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -487,9 +509,9 @@ function Definitions({ defs }: { defs: MetricDef[] }) {
   )
 }
 
-// ------------------------------------------------------------------ drill-down
+// ------------------------------------------------------------------ episodes behind a number
 
-function EpisodeDrawer({ drill, runId, close, open }: { drill: Drill; runId: string; close: () => void; open: (id: string) => void }) {
+function EpisodeList({ drill, runId, close, open }: { drill: Drill; runId: string; close: () => void; open: (id: string) => void }) {
   const [rows, setRows] = useState<{ key: string; rows: EpisodeSummary[] } | null>(null)
   const key = `${runId}|${drill.agent}|${drill.task ?? ''}`
   useEffect(() => {
@@ -509,26 +531,26 @@ function EpisodeDrawer({ drill, runId, close, open }: { drill: Drill; runId: str
     ? [...rows.rows].sort((a, b) => Number(hl.has(b.id)) - Number(hl.has(a.id)) || a.task_id.localeCompare(b.task_id))
     : null
   return (
-    <aside className="drawer" aria-label="Episodes behind this number">
-      <header className="drawer-head">
-        <div>
-          <div>{drill.title}</div>
-          <div className="tertiary small">{hl.size} in the numerator (bright) · {list?.length ?? '…'} in scope · Esc closes</div>
-        </div>
-        <button className="btn" onClick={close}>Close</button>
-      </header>
-      {!list ? <div className="empty">Loading…</div> : list.length === 0 ? <div className="empty">No episodes.</div> : (
-        <div className="drawer-list">
-          {list.map((r) => (
-            <button key={r.id} className={`drawer-item ${hl.has(r.id) ? 'hl' : ''}`} onClick={() => open(r.id)}>
-              <span className={`badge ${r.passed ? 'ok' : 'bad'}`}>{r.passed ? 'PASS' : 'FAIL'}</span>
-              <span className="mono">{r.task_id}</span>
-              {r.violations > 0 && <span className="badge warn">{r.violations} violation</span>}
-              <span className="tertiary mono push">{r.tool_calls} calls · {fmtMs(r.duration_ms)}</span>
+    <>
+      <div className="scrim" onClick={close} />
+      <aside className="panel" aria-label="Episodes behind this number">
+        <header className="panel-head">
+          <div>
+            <div>{drill.title}</div>
+            <div className="faint small">{hl.size} counted · {list?.length ?? '…'} in scope · dimmed rows are in scope but not counted</div>
+          </div>
+          <button className="close" onClick={close}>Close · Esc</button>
+        </header>
+        <div style={{ overflow: 'auto' }}>
+          {!list ? <div className="empty">Loading…</div> : list.length === 0 ? <div className="empty">No episodes.</div> : list.map((r) => (
+            <button key={r.id} className={`ep-row ${hl.size && !hl.has(r.id) ? 'out' : ''}`} onClick={() => open(r.id)}>
+              <span className={`status ${r.passed ? 'pass' : 'fail'}`}>{r.passed ? 'Pass' : 'Fail'}</span>
+              <span className="mono">{r.task_id}{r.violations > 0 && <span className="warn-text"> · {r.violations} violation{r.violations > 1 ? 's' : ''}</span>}</span>
+              <span className="faint small">{r.tool_calls} calls · {fmtMs(r.duration_ms)}</span>
             </button>
           ))}
         </div>
-      )}
-    </aside>
+      </aside>
+    </>
   )
 }

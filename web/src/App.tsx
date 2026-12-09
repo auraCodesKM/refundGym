@@ -49,14 +49,10 @@ export default function App() {
         </nav>
         <div className="right">
           {ollama === undefined ? null : ollama ? (
-            <span className="badge ok">
-              <span className="dot" />
-              Ollama {ollama} · {llmCount} tool-capable models
-            </span>
+            <span className="status">Ollama {ollama} · {llmCount} models</span>
           ) : (
-            <span className="badge warn" title="Only scripted baselines are available. They are not LLMs.">
-              <span className="dot" />
-              Ollama offline · demo mode (scripted baselines only)
+            <span className="status off" title="Only scripted baselines are available. They are not LLMs.">
+              Ollama offline · scripted baselines only
             </span>
           )}
         </div>
@@ -93,6 +89,7 @@ export default function App() {
           />
         ) : (
           <HistoryPage
+            tasks={tasks}
             onOpen={(id) => {
               setOpenEpisode(id)
               setView('arena')
