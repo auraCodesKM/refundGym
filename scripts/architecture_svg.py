@@ -32,7 +32,7 @@ LANES = [  # (label, y of the rule above the lane)
 
 # id: (x, y, title, subtitle, style)
 BOXES = {
-    "task": (40, 52, "Task fixture", "ticket · seed · expected state", ""),
+    "task": (40, 52, "Task fixture", "seed · expected state", ""),
     "runner": (310, 52, "Runner", "≤ 10 model turns", ""),
     "agent": (624, 52, "Agent", "Ollama model or script", "dash"),
     "trace": (40, 202, "Episode trace", "turns · calls · results", ""),
@@ -65,16 +65,18 @@ def svg() -> str:
            'orient="auto"><path class="ah" d="M0 0L8 4L0 8z"/></marker>'
            '<marker id="aa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" '
            'orient="auto"><path class="aha" d="M0 0L8 4L0 8z"/></marker></defs>']
-    for label, y in LANES:
+    for _, y in LANES:
         if y:
             out.append(f'<line class="rule" x1="24" y1="{y}" x2="{W - 24}" y2="{y}"/>')
-        out.append(f'<text class="lane" x="40" y="{y + 30}">{escape(label)}</text>')
     for pts, label, lx, ly, anchor, acc in WIRES:
         d = " ".join(f"{x},{y}" for x, y in pts)
         out.append(f'<polyline class="w{" wa" if acc else ""}" points="{d}" '
                    f'marker-end="url(#{"aa" if acc else "a"})"/>')
         out.append(f'<text class="l" x="{lx}" y="{ly}" text-anchor="{anchor}">{escape(label)}</text>')
+    for label, y in LANES:  # after the wires, so the label halo masks any wire crossing it
+        out.append(f'<text class="lane" x="40" y="{y + 30}">{escape(label)}</text>')
     for x, y, title, sub, style in BOXES.values():
+        assert len(title) <= 26 and len(sub) <= 26, (title, sub)  # fits a 196 px box
         out.append(f'<rect class="box {style}" x="{x}" y="{y}" width="{BW}" height="{BH}" rx="6"/>')
         out.append(f'<text class="t" x="{x + 14}" y="{y + 24}">{escape(title)}</text>')
         out.append(f'<text class="s" x="{x + 14}" y="{y + 43}">{escape(sub)}</text>')

@@ -12,11 +12,8 @@
 .ah{fill:#6e7681}.wa{stroke:#8b91f9}.aha{fill:#8b91f9}}
 </style>
 <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="ah" d="M0 0L8 4L0 8z"/></marker><marker id="aa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path class="aha" d="M0 0L8 4L0 8z"/></marker></defs>
-<text class="lane" x="40" y="30">EPISODE LOOP · DASHED = MODEL</text>
 <line class="rule" x1="24" y1="150" x2="836" y2="150"/>
-<text class="lane" x="40" y="180">EXECUTION · ONE WRITER</text>
 <line class="rule" x1="24" y1="300" x2="836" y2="300"/>
-<text class="lane" x="40" y="330">AFTER THE EPISODE · NO LLM JUDGE</text>
 <polyline class="w" points="236,81 310,81" marker-end="url(#a)"/>
 <text class="l" x="273" y="74" text-anchor="middle">ticket id</text>
 <polyline class="w" points="506,70 624,70" marker-end="url(#a)"/>
@@ -37,9 +34,12 @@
 <text class="l" x="596" y="317" text-anchor="middle">before + after state</text>
 <polyline class="w" points="506,381 624,381" marker-end="url(#a)"/>
 <text class="l" x="565" y="374" text-anchor="middle">verdict</text>
+<text class="lane" x="40" y="30">EPISODE LOOP · DASHED = MODEL</text>
+<text class="lane" x="40" y="180">EXECUTION · ONE WRITER</text>
+<text class="lane" x="40" y="330">AFTER THE EPISODE · NO LLM JUDGE</text>
 <rect class="box " x="40" y="52" width="196" height="58" rx="6"/>
 <text class="t" x="54" y="76">Task fixture</text>
-<text class="s" x="54" y="95">ticket · seed · expected state</text>
+<text class="s" x="54" y="95">seed · expected state</text>
 <rect class="box " x="310" y="52" width="196" height="58" rx="6"/>
 <text class="t" x="324" y="76">Runner</text>
 <text class="s" x="324" y="95">≤ 10 model turns</text>
