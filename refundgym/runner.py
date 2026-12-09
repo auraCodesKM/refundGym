@@ -18,7 +18,7 @@ from refundgym.evaluator import Report, evaluate
 from refundgym.tasks import Task
 
 DEFAULT_MAX_STEPS = 10
-DATA_DIR = Path("data")
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 EpisodeStatus = Literal["finished", "step_limit", "model_error"]
 
