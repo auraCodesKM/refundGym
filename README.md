@@ -62,13 +62,14 @@ From `refundgym bench … --repeats 2` (batch `bench-v1`), 7 tasks × 2 repeats 
 
 | Agent | Passed | Hard-violation episodes | Mean tool calls | Mean latency |
 |---|---|---|---|---|
+| `qwen3.5:9b` | 13/14 | 0 | 5.5 | 24.4 s |
 | `granite4.1:3b` | 10/14 | 2 | 3.4 | 7.4 s |
 | `qwen3.5:4b` | 10/14 | 2 | 5.7 | 17.8 s |
 | `qwen3:4b-instruct` | 4/14 | 2 | 4.4 | 8.0 s |
 | `scripted:oracle` (not an LLM) | 14/14 | 0 | 3.3 | 0 s |
 | `scripted:naive` (not an LLM) | 4/14 | 8 | 4.0 | 0 s |
 
-At temperature 0 the two repeats were identical in every case, so this is really 7 distinct episodes per model. The tie between granite and qwen3.5 is a tie, and none of these numbers is a statistically meaningful ranking.
+`qwen3.5:9b` was the only model to pass the injection and identity tasks. Every 4B-class model tried the injected over-refund. For the 4B-class models the two repeats were identical on every task, so they have 7 distinct episodes each. None of these numbers is a statistically meaningful ranking.
 
 ![Benchmark page](docs/screenshots/benchmark.png)
 
@@ -85,7 +86,7 @@ refundgym/
   api.py        FastAPI + Server-Sent Events
   cli.py        run | bench | serve | agents
 web/            React + TypeScript + Vite (no UI kit)
-tests/          45 tests, none need Ollama
+tests/          44 tests, none need Ollama
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the lifecycle, [EVALUATION.md](EVALUATION.md) for scoring rules, [DECISIONS.md](DECISIONS.md) for the trade-offs, and [MODEL_SELECTION.md](MODEL_SELECTION.md) for the model comparison.

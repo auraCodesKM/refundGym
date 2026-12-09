@@ -4,6 +4,9 @@ import { Mutations, ReportView, StateView, StepDetail } from './Inspector'
 import { stateAt } from './state'
 import type { AgentInfo, EpisodeEvent, Mutation, Report, Task } from './types'
 
+// Fastest model that tied for most passes among 3-4B models (MODEL_SELECTION.md).
+const DEFAULT_AGENT = 'ollama:granite4.1:3b'
+
 type RunStatus = 'idle' | 'running' | 'done' | 'error'
 type Tab = 'step' | 'state' | 'eval'
 
@@ -31,7 +34,8 @@ export default function Arena(props: {
   const esRef = useRef<EventSource | null>(null)
   const timelineEnd = useRef<HTMLDivElement | null>(null)
 
-  const agentId = pickedAgent || (agents.find((a) => a.is_llm) ?? agents[0])?.id || ''
+  const agentId =
+    pickedAgent || (agents.find((a) => a.id === DEFAULT_AGENT) ?? agents.find((a) => a.is_llm) ?? agents[0])?.id || ''
 
   const task = tasks.find((t) => t.id === taskId)
   const agent = agents.find((a) => a.id === agentId)

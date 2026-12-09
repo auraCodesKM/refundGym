@@ -52,4 +52,4 @@ The UI is a dense inspector (trajectory, JSON panes, state diff), not a componen
 
 ## D10. Models
 
-Only installed models are used. See MODEL_SELECTION.md. No model is downloaded unless a measured gap justifies it and disk allows (20 GB free at start).
+Installed tool-capable models were benchmarked first. All of them failed the same two tasks, so one challenger (`qwen3.5:9b`, 7.6 GB, size checked before pulling) was downloaded to test whether scale closes that gap. It did on these tasks (13/14, no violations). The UI defaults to `granite4.1:3b`: it ties `qwen3.5:4b` and is about 2.4× faster, which suits a live demo. Details in MODEL_SELECTION.md.
